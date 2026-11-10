@@ -1,0 +1,427 @@
+% =====================================================================
+% Report chapters 4-8 and References  (System Design ... Conclusion)
+% Compile with:  pdflatex report_part.tex  (run twice for the contents page)
+%
+% 1. Edit the four \newcommand lines just below (title, department, year).
+% 2. Put the PNG files listed in FIGURES.txt in the folder  figures/ .
+%    A missing picture shows as a grey box, so the file always compiles.
+% 3. Replace every [[ ... ]] with your own details before submitting.
+% =====================================================================
+\documentclass[12pt,a4paper]{report}
+
+\usepackage{mathptmx}                  % Times-style text and maths
+\usepackage[a4paper,left=1.5in,right=1in,top=1in,bottom=1in]{geometry}
+\usepackage{graphicx,float,caption,booktabs,array,enumitem,amsmath,xcolor}
+\usepackage{fancyhdr,titlesec,listings,hyperref}
+\usepackage[none]{hyphenat}
+\hypersetup{hidelinks}
+
+% ---- things to edit ------------------------------------------------
+\newcommand{\projecttitle}{[[PROJECT TITLE IN CAPITALS]]}
+\newcommand{\department}{DEPT OF CSE-DS,ACSCE}
+\newcommand{\academicyear}{2025-26}
+\newcommand{\appname}{cubic.ai}
+% --------------------------------------------------------------------
+
+% Page layout like the college template: title in the header, department / year / page in the footer.
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[C]{\small \projecttitle}
+\fancyfoot[L]{\small \department}\fancyfoot[C]{\small \academicyear}\fancyfoot[R]{\small\thepage}
+\renewcommand{\headrulewidth}{1.2pt}\renewcommand{\footrulewidth}{1.2pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[L]{\small \department}\fancyfoot[C]{\small \academicyear}\fancyfoot[R]{\small\thepage}%
+  \renewcommand{\headrulewidth}{0pt}\renewcommand{\footrulewidth}{1.2pt}}
+
+% Chapter heading:  CHAPTER 4  /  SYSTEM DESIGN  (centred, bold)
+\titleformat{\chapter}[display]{\centering\bfseries}{\Large CHAPTER \thechapter}{10pt}{\Large\MakeUppercase}
+\titlespacing*{\chapter}{0pt}{0pt}{24pt}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.6em}{}
+\renewcommand{\baselinestretch}{1.25}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
+\setlist{itemsep=2pt,topsep=3pt}
+\captionsetup{font=small,labelfont=bf}
+
+% A figure that still compiles when the PNG is not there yet.
+\newcommand{\fig}[4][0.85]{% [width] {file} {caption} {label}
+  \begin{figure}[H]\centering
+  \IfFileExists{figures/#2.png}{\includegraphics[width=#1\textwidth]{figures/#2.png}}%
+  {\fbox{\parbox[c][5cm][c]{0.8\textwidth}{\centering\textcolor{gray}{\detokenize{figures/#2.png} (to be added)}}}}
+  \caption{#3}\label{#4}\end{figure}}
+
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,frame=single,columns=fullflexible,
+  keywordstyle=\bfseries,showstringspaces=false}
+
+\begin{document}
+\setcounter{chapter}{3}\setcounter{page}{17}
+
+% =====================================================================
+\chapter{System Design}
+% =====================================================================
+\section{System Architecture}
+\appname{} is a document question-answering system that runs entirely on the user's own computer. A person
+uploads documents, photographs or recordings, asks a question by typing or speaking, and receives an answer
+together with the pages it came from. Nothing is sent to an outside service at any stage.
+
+The system has five layers (Figure~\ref{fig:arch}):
+\begin{enumerate}
+  \item \textbf{Interface layer.} A single web page served by the application itself. It handles sign-in,
+        uploads, the chat view, the voice recorder, and the source drawer that shows the cited page.
+  \item \textbf{Service layer.} A FastAPI application (\texttt{app\_backend.py}) that authenticates users,
+        stores each user's documents separately, and exposes the upload, query, streaming and transcription
+        endpoints.
+  \item \textbf{Reasoning layer.} A LangGraph state graph (\texttt{agentic\_graph.py}) made of five stages:
+        router, retriever, reasoner, verifier and summarizer.
+  \item \textbf{Knowledge layer.} Extracted page text and images are cached as structured JSON. Text chunks
+        are embedded with all-MiniLM-L6-v2 and stored in a local Qdrant index (\texttt{qdrant\_vault.py}).
+  \item \textbf{Model layer.} Language and vision models are served locally through Ollama, and speech is
+        transcribed with faster-whisper. All model files are loaded from disk with network access disabled
+        (\texttt{offline.py}).
+\end{enumerate}
+
+\fig{architecture}{Overall system architecture of \appname{}.}{fig:arch}
+
+Two design decisions shape the rest of the system. First, a small fine-tuned vision-language model
+(\emph{sovereign-qwen}) does the reading and extraction, because it was trained to give short, exact answers;
+a second, smaller model phrases the final reply. Second, every answer passes through a verifier before it is
+shown, so a weak answer is retried with a wider view of the page or reported as low confidence instead of being
+presented as fact.
+
+\section{Input and Output Design}
+\subsection{Inputs}
+Table~\ref{tab:inputs} lists what the system accepts. All inputs are converted to one common structured schema
+(pages, text blocks, page images and, for audio, time-stamped segments), so the later stages do not depend on
+the original file type.
+
+\begin{table}[H]\centering\small
+\caption{Accepted inputs and how each is ingested.}\label{tab:inputs}
+\begin{tabular}{@{}p{3.2cm}p{4.2cm}p{5cm}@{}}\toprule
+\textbf{Input} & \textbf{Formats} & \textbf{Ingestion} \\\midrule
+PDF documents & PDF & Text layer and page images extracted with PyMuPDF; pages without text are read visually \\
+Office and text & DOCX, XLSX, PPTX, HTML, JSON, TXT, MD, CSV & Normalised to the same schema (\texttt{process\_office.py}) \\
+Images & PNG, JPG, WEBP & Page image kept; visual reading saved as searchable text \\
+Audio & WAV, MP3, M4A, OGG, FLAC, WEBM & Local transcription with faster-whisper (\texttt{process\_audio.py}) \\
+Question & Typed text or microphone & Voice is transcribed on the device \\\bottomrule
+\end{tabular}\end{table}
+
+\subsection{Outputs}
+Each reply is shown as formatted text in the chat view: headings, bullet lists, tables, and fenced blocks for
+code, formulas and architecture sketches, each with a copy button. Below the text the user sees source chips
+(file name and page), a line giving the model used and the time taken, and a ``How it answered'' drawer that
+lists every pipeline step. Summaries end with three suggested follow-up questions and a closing offer, such as a
+skeleton architecture diagram or a deeper explanation, chosen from the content of the answer.
+
+\fig{ui_output_design}{Output design: an answer with source chips and the pipeline trace.}{fig:output}
+
+\section{Object Oriented Design}
+The program is organised around a shared state record and a small number of components with one
+responsibility each, rather than a deep class hierarchy. The state record (\texttt{AgentState}) travels through
+the graph and carries the question, retrieved evidence, every model attempt, the confidence and the final answer.
+Table~\ref{tab:components} lists the components and what each owns.
+
+\begin{table}[H]\centering\small
+\caption{Main components and their responsibilities.}\label{tab:components}
+\begin{tabular}{@{}p{3.4cm}p{9cm}@{}}\toprule
+\textbf{Component} & \textbf{Responsibility} \\\midrule
+Router & Classifies the question (lookup, summary, advice, image, or a code / formula / architecture request) \\
+Retriever & Finds the supporting text; reads the whole document when it is small or a summary is asked \\
+Reasoner & Runs the fine-tuned reader to extract facts or short answers, with a confidence score \\
+Verifier & Accepts or rejects an answer using confidence, grounding in the evidence and a number check \\
+Summarizer & Chooses the answer to keep and has the writer phrase it at the requested length \\
+SovereignVault & Stores embeddings in Qdrant and answers similarity searches per user \\
+Authentication & Salted PBKDF2-HMAC-SHA256 password hashing and per-user document isolation \\
+Session memory & Keeps recent turns of each chat so follow-up questions can be understood \\\bottomrule
+\end{tabular}\end{table}
+
+\fig{component_diagram}{Component diagram showing how the state record passes between components.}{fig:components}
+
+\section{Algorithm}
+\subsection{Answering a question}
+\begin{enumerate}
+  \item \textbf{Understand the message.} If it is a reply such as ``yes'' or ``the second one'', it is rewritten
+        into a complete question using the previous answer. Other short follow-ups carry the start of the
+        previous answer.
+  \item \textbf{Route.} Pattern rules assign the type: image, summary, advice, or a format request (code,
+        formula, architecture). Everything else is a lookup.
+  \item \textbf{Retrieve.} The top chunks are fetched from the vault. Documents under about 6000 characters
+        are given to the model whole. Summaries read text sampled across all pages.
+  \item \textbf{Reason.} The reader produces a short answer or a list of facts. Its confidence is
+        \begin{equation}\label{eq:conf}
+          c = \exp\!\Big(\tfrac{1}{n}\sum_{i=1}^{n}\log p_i\Big),
+        \end{equation}
+        the geometric mean of the probabilities $p_i$ of the $n$ generated tokens.
+  \item \textbf{Verify.} The answer is accepted if $c \ge 0.60$, it appears in the retrieved evidence
+        (fuzzy match ratio at least 0.80) and any figures it contains occur in the source. Otherwise the next
+        plan step is tried: the same model on a cropped page region, then on wider text.
+  \item \textbf{Write.} The writer composes the reply from the verified facts under numbered rules
+        (answer first, then details, say plainly when the source does not show something). A repetition
+        guard stops generation if the output starts to loop, and an unfinished code block is closed.
+  \item \textbf{Remember.} The turn is stored so the next question can refer to it.
+\end{enumerate}
+
+\subsection{Ingestion}
+Pages are extracted, text blocks are merged into chunks of about 600 characters, embedded, and indexed. Pages
+with no text layer are read by the vision model in the background, and the reading is saved as searchable text
+so later questions do not have to process the image again.
+
+\fig{pipeline_flow}{Flow of a question through the router, retriever, reasoner, verifier and summarizer.}{fig:flow}
+
+% =====================================================================
+\chapter{Implementation}
+% =====================================================================
+\section{Modules}
+Table~\ref{tab:modules} maps each module to its file.
+
+\begin{table}[H]\centering\small
+\caption{Implementation modules.}\label{tab:modules}
+\begin{tabular}{@{}p{4.3cm}p{8cm}@{}}\toprule
+\textbf{File} & \textbf{Module} \\\midrule
+\texttt{process\_backend.py} & PDF and image extraction into the structured schema \\
+\texttt{process\_office.py} & Word, Excel, PowerPoint, HTML, JSON and text ingestion \\
+\texttt{process\_audio.py}, \texttt{speech.py} & Local transcription for uploads and the voice recorder \\
+\texttt{qdrant\_vault.py} & Chunk merging, embedding, indexing and per-user search \\
+\texttt{agentic\_graph.py} & Router, retriever, reasoner, verifier, summarizer and prompts \\
+\texttt{app\_backend.py} & Web API, streaming, uploads and sessions \\
+\texttt{auth.py} & Sign-in and user management \\
+\texttt{offline.py} & Forces local-only model loading \\
+\texttt{hardware\_profile.py} & Chooses CPU or GPU settings from the machine detected \\
+\texttt{frontend\_quietly.html} & The browser interface \\\bottomrule
+\end{tabular}\end{table}
+
+\section{Module Description}
+\subsection{Document ingestion}
+PDFs are opened with PyMuPDF; each page's text and an image of the page are stored in a cache file. Office
+files and audio are converted to the same schema, so the retriever treats every source alike. Uploaded images
+and scanned pages have no text, so the fine-tuned model reads them with four short questions (type, title,
+visible text, description), and the result is stored as visual memory.
+
+\subsection{Retrieval}
+Text is merged into chunks, embedded with all-MiniLM-L6-v2 and stored in a local Qdrant collection. A search
+returns the closest chunks for the selected document or for all of the user's documents. Each chunk keeps its
+page number, which is what the source chips show.
+
+\subsection{Fine-tuned reader}
+The reader, \emph{sovereign-qwen}, was produced by QLoRA fine-tuning of Qwen2.5-VL-7B-Instruct with rank 16,
+scaling factor 32 and a learning rate of $2\times10^{-4}$ on all attention and feed-forward projection layers.
+This trains 47.6 million of 8.34 billion parameters (0.57\%). It was trained on images of at most
+$512\times512$ pixels, so the application sends it images at that budget. It is quantised to 4 bits (Q4\_K\_M)
+for local use.
+
+\subsection{Writer and answer formats}
+A 3-billion-parameter vision-language model phrases the reply. The instruction depends on the request: code
+requests produce one runnable fenced block with a short explanation; formula requests produce a formula, a list
+defining each symbol and a plain-language meaning; architecture requests produce a diagram with the stages in
+flow order. The writer is told to use only the supplied material, and a mild repeat penalty keeps long
+structured answers from looping.
+
+\subsection{Conversation handling}
+Each chat keeps its recent turns. A bare reply such as ``yes'' is matched to the last offer in the previous
+answer, and ``the second one'' is matched to the second suggested question, so the system can continue a
+conversation instead of searching the document for the word ``yes''.
+
+\subsection{Security and privacy}
+Passwords are stored as salted PBKDF2-HMAC-SHA256 hashes (240,000 iterations). Each user sees only their own
+documents and chats. Model libraries are configured to read from disk only, and a socket guard
+(\texttt{egress\_check.py}) is used to confirm that no external connection is made.
+
+\section{Functions and Coding}
+Selected functions are described below; the full source is submitted with the report.
+
+\begin{table}[H]\centering\small
+\caption{Key functions.}\label{tab:functions}
+\begin{tabular}{@{}p{4.6cm}p{7.8cm}@{}}\toprule
+\textbf{Function} & \textbf{Purpose} \\\midrule
+\texttt{classify\_query\_type} & Routes a question using pattern rules \\
+\texttt{detect\_format} & Recognises code, formula and architecture requests \\
+\texttt{rewrite\_follow\_up} & Turns ``yes'' or ``the second one'' into a full question \\
+\texttt{call\_ollama} & Calls the local model; returns text, confidence and timing \\
+\texttt{reasoner\_node} / \texttt{verifier\_node} & Extraction and acceptance checks \\
+\texttt{build\_long\_prompt} & Builds the writer instruction for each answer type \\
+\texttt{repetition\_start} & Detects a looping answer so it can be cut \\
+\texttt{retriever\_node\_qdrant} & Vector search with per-user filtering \\\bottomrule
+\end{tabular}\end{table}
+
+The routing rule for format requests is shown below (abridged).
+\begin{lstlisting}[language=Python]
+FORMAT_PATTERNS = {
+    "architecture": (r"\barchitecture\b", r"\bskeleton\b", ...),
+    "formula":      (r"\bformulas?\b", r"\bequations?\b", ...),
+    "code":         (r"\b(write|show|give|generate)\b.*\b(code|script|snippet)\b", ...),
+}
+
+def detect_format(question):
+    q = question.lower()
+    for kind in ("architecture", "formula", "code"):
+        if any(re.search(p, q) for p in FORMAT_PATTERNS[kind]):
+            return kind
+    return None
+\end{lstlisting}
+
+% =====================================================================
+\chapter{System Testing}
+% =====================================================================
+\section{Testing}
+Testing covered the logic of the pipeline, the interface, and the quality of the answers. Functional tests
+check that the program behaves correctly; evaluation (Chapter~7) measures how good the answers are.
+
+\section{Manual Testing}
+The interface was exercised by hand: signing in, uploading each supported file type, asking typed and spoken
+questions, opening the source drawer, switching between chats and signing out. Answers to code, formula,
+architecture and summary requests were read to check that the layout, copy buttons and closing offers appeared and
+that replies ended cleanly. Problems found this way, such as an overview question returning a two-word answer and
+a diagram that repeated itself, were traced to their cause and corrected.
+
+\section{Unit Testing}
+\texttt{test\_pipeline\_offline.py} replaces the model calls with small fakes, so it checks routing and safety
+logic without a model: which model sees what, what is trusted and what is flagged. \texttt{test\_qdrant\_vault.py}
+checks indexing and search with a deterministic fake embedder.
+
+\section{Integration Testing}
+\texttt{stress\_test\_final.py} runs the real pipeline on exact, paraphrased, unanswerable, spoken and malformed
+questions and records response times. \texttt{e2e\_server.py} starts the real application with simulated models,
+and \texttt{e2e\_browser.py} drives it in a browser to capture screenshots of each screen.
+\texttt{verify\_install.py} checks that a machine has the packages, models and disk space it needs.
+
+\section{Acceptance Testing}
+Acceptance was judged against the stated requirements (Table~\ref{tab:accept}).
+
+\begin{table}[H]\centering\small
+\caption{Acceptance criteria and outcome.}\label{tab:accept}
+\begin{tabular}{@{}p{6.2cm}p{2.5cm}p{3.7cm}@{}}\toprule
+\textbf{Requirement} & \textbf{Outcome} & \textbf{Evidence} \\\midrule
+Works with no internet and sends nothing out & Met & 0 external connections in 10 workload steps \\
+Answers questions about documents, images and speech & Met & Chapter 7 \\
+Shows where each answer came from & Met & Source chips and page drawer \\
+Each user sees only their own files & Met & Per-user filtering \\
+Runs without a GPU & Met, but slow & Minutes per image on a laptop CPU \\\bottomrule
+\end{tabular}\end{table}
+
+% =====================================================================
+\chapter{Results}
+% =====================================================================
+\section{Outcome of the Proposed Project}
+The results come from scripts in the project and were produced on the hardware named below. Deployment tests
+used an 11th-generation Intel Core i3-1125G4 laptop with 23.7~GB of memory and no GPU; GPU measurements used a
+Tesla T4.
+
+\subsection{Answer quality on document benchmarks}
+The held-out set contains 532 questions (132 InfographicVQA, 200 ChartQA, 200 DocVQA), with training documents
+excluded. Scores use each benchmark's official metric (relaxed accuracy for ChartQA, ANLS for the others).
+Table~\ref{tab:quality} compares the fine-tuned model with the unmodified Qwen2.5-VL-7B on the 368-question
+test fold.
+
+\begin{table}[H]\centering\small
+\caption{Held-out answer quality (test fold) and median latency on a T4 GPU.}\label{tab:quality}
+\begin{tabular}{@{}lccccc@{}}\toprule
+\textbf{Model} & \textbf{ChartQA} & \textbf{DocVQA} & \textbf{InfoVQA} & \textbf{Macro mean} & \textbf{p50 (s)} \\\midrule
+Qwen2.5-VL-7B (base) & 0.848 & 0.931 & 0.775 & 0.851 & 3.9 \\
+Fine-tuned (sovereign-qwen) & 0.855 & 0.922 & 0.683 & 0.820 & 2.2 \\\bottomrule
+\end{tabular}\end{table}
+
+The fine-tuned model matches the base on charts and documents and is about 1.8 times faster at the median. It is
+weaker on infographics, and the base model's higher macro mean is statistically significant ($p=0.036$). The
+two models were run with different image-size budgets (about 0.26 and 1.6 megapixels), so part of the
+difference may come from resolution rather than from fine-tuning. The cascade (a small model first, escalating
+to a larger one) and its verifier are not reported: the small model's run failed part-way through and has to be
+repeated before the numbers are meaningful.
+
+\fig{result_quality}{Held-out accuracy per benchmark.}{fig:quality}
+
+\subsection{Calibration}
+The expected calibration error is 0.038 for the fine-tuned model and 0.062 for the base, so the confidence
+used by the verifier is a usable signal of correctness.
+
+\subsection{Question answering on text documents}
+Table~\ref{tab:textqa} uses 200 answerable and 100 unanswerable questions from Wikipedia articles rendered as
+PDFs, run through the full pipeline.
+
+\begin{table}[H]\centering\small
+\caption{Text-document question answering through the full pipeline.}\label{tab:textqa}
+\begin{tabular}{@{}lcc@{}}\toprule
+\textbf{Metric} & \textbf{Fine-tuned} & \textbf{Base 7B} \\\midrule
+Exact match (answerable) & 70.5\% & 64.5\% \\
+Token F1 (answerable) & 80.2\% & 74.3\% \\
+Correct refusal (unanswerable) & 17.0\% & 49.0\% \\
+Answers containing unsupported content & 1.8\% & 2.9\% \\\bottomrule
+\end{tabular}\end{table}
+
+The fine-tuned model extracts answers more accurately but declines unanswerable questions far less often than
+the base model, which is the main weakness found. With noisy questions, exact match fell from 70.5\% to 59.5\%
+for paraphrases and to between 64.5\% and 68.5\% for simulated speech-recognition errors.
+
+\subsection{Retrieval}
+On 1000 questions over 144 pages, searching within one selected document with product-sized chunks gave:
+dense retrieval recall@1 of 0.659, keyword (BM25) 0.816 and hybrid 0.749; recall@5 was 0.911, 0.944 and 0.952.
+
+\subsection{Speech recognition}
+On 150 LibriSpeech test-clean utterances (17.4 minutes), the on-device base model reached a word error rate of
+7.92\% at a real-time factor of 0.25, and the tiny model 9.42\% at 0.14.
+
+\subsection{Efficiency}
+On the T4, warm text answers took 0.06~s (3B) and 0.10~s (7B), and image answers 0.25~s and 0.50~s, using about
+6.7~GB of GPU memory. On the CPU laptop a first read of a new image took several minutes, which is the main
+limitation for ordinary hardware.
+
+\subsection{Privacy}
+During a ten-step workload (model loading, ingesting eight file types, indexing, search, transcription,
+answering and streaming) the system made no external connections, 18 local ones, and no external connection
+appeared in the operating-system connection table. A control run with online checks enabled recorded DNS
+lookups, which shows that the monitor can detect network access.
+
+\section{Screenshots}
+Figures~\ref{fig:s1} to~\ref{fig:s6} show the main screens.
+
+\fig[0.8]{ui_login}{Sign-in screen.}{fig:s1}
+\fig[0.8]{ui_upload}{Uploading a document and its indexing status.}{fig:s2}
+\fig[0.8]{ui_answer}{An answer with source chips.}{fig:s3}
+\fig[0.8]{ui_summary}{A summary with suggested follow-up questions.}{fig:s4}
+\fig[0.8]{ui_code_formula}{A formula block and a code block with copy buttons.}{fig:s5}
+\fig[0.8]{ui_architecture}{An architecture sketch generated from an uploaded diagram.}{fig:s6}
+
+% =====================================================================
+\chapter{Conclusion}
+% =====================================================================
+This project built a document question-answering system that runs completely on the user's computer. It reads
+PDFs, Office files, images and speech, finds the relevant passage, checks its own answer before showing it, and
+points to the source page. The privacy claim was tested directly: no external connection was made during a
+full workload.
+
+The fine-tuned reader answers charts and documents as accurately as the unmodified 7B model and about 1.8 times
+faster, and extracts text answers more accurately. It is weaker on infographics and refuses unanswerable
+questions much less often, so its answers should be checked where a wrong answer would matter. Without a GPU the
+system works, but reading a new image takes minutes.
+
+\textbf{Limitations.} The model comparison used different image sizes; the cascade evaluation is incomplete;
+the tests used one laptop and one GPU; and answers from images cannot be checked against a text layer.
+
+\textbf{Future work.} Retrain with the label-masking correction and several random seeds; compare models at equal
+image resolution; improve refusal on unanswerable questions; repeat and complete the cascade evaluation; render
+diagrams as pictures rather than text; and package the system as an installable desktop application.
+
+% =====================================================================
+\renewcommand{\bibname}{References}
+\begin{thebibliography}{99}\addcontentsline{toc}{chapter}{References}
+\bibitem{qwen25vl} S. Bai et al., ``Qwen2.5-VL technical report,'' arXiv:2502.13923, 2025.
+\bibitem{qlora} T. Dettmers, A. Pagnoni, A. Holtzman and L. Zettlemoyer, ``QLoRA: Efficient finetuning of quantized
+  language models,'' in \emph{Advances in Neural Information Processing Systems}, 2023.
+\bibitem{lora} E. J. Hu et al., ``LoRA: Low-rank adaptation of large language models,'' in \emph{Int. Conf. on
+  Learning Representations}, 2022.
+\bibitem{rag} P. Lewis et al., ``Retrieval-augmented generation for knowledge-intensive NLP tasks,'' in
+  \emph{Advances in Neural Information Processing Systems}, 2020.
+\bibitem{sbert} N. Reimers and I. Gurevych, ``Sentence-BERT: Sentence embeddings using Siamese BERT-networks,'' in
+  \emph{Proc. EMNLP-IJCNLP}, 2019.
+\bibitem{bm25} S. Robertson and H. Zaragoza, ``The probabilistic relevance framework: BM25 and beyond,''
+  \emph{Foundations and Trends in Information Retrieval}, vol.~3, no.~4, 2009.
+\bibitem{whisper} A. Radford et al., ``Robust speech recognition via large-scale weak supervision,''
+  arXiv:2212.04356, 2022.
+\bibitem{docvqa} M. Mathew, D. Karatzas and C. V. Jawahar, ``DocVQA: A dataset for VQA on document images,'' in
+  \emph{Proc. IEEE WACV}, 2021.
+\bibitem{infovqa} M. Mathew et al., ``InfographicVQA,'' in \emph{Proc. IEEE WACV}, 2022.
+\bibitem{chartqa} A. Masry, D. X. Long, J. Q. Tan, S. Joty and E. Hoque, ``ChartQA: A benchmark for question
+  answering about charts with visual and logical reasoning,'' in \emph{Findings of ACL}, 2022.
+\bibitem{squad2} P. Rajpurkar, R. Jia and P. Liang, ``Know what you don't know: Unanswerable questions for SQuAD,''
+  in \emph{Proc. ACL}, 2018.
+\bibitem{librispeech} V. Panayotov, G. Chen, D. Povey and S. Khudanpur, ``LibriSpeech: An ASR corpus based on
+  public domain audio books,'' in \emph{Proc. IEEE ICASSP}, 2015.
+\end{thebibliography}
+
+\end{document}

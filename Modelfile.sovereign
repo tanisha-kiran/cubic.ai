@@ -1,0 +1,41 @@
+# Fixed Modelfile for the QLoRA fine-tuned Qwen2.5-VL-7B.
+#
+# The original Modelfile had only the two FROM lines, so Ollama sent the
+# prompt as raw text (no Qwen chat markers the model was trained with) and
+# sampled at the default temperature 0.8. Template and system prompt below are
+# copied from the stock qwen2.5vl model and match what
+# processor.apply_chat_template produced during training.
+#
+#   ollama create sovereign-qwen -f Modelfile.sovereign
+#
+# (Re-uses the existing GGUF blobs; nothing is re-downloaded or re-trained.)
+
+FROM ./sovereign-qwen-Q4_K_M.gguf
+FROM ./mmproj-f16.gguf
+
+TEMPLATE """{{- if .System -}}
+<|im_start|>system
+{{ .System }}<|im_end|>
+{{- end -}}
+{{- range $i, $_ := .Messages }}
+{{- $last := eq (len (slice $.Messages $i)) 1 -}}
+{{- if eq .Role "user" }}
+<|im_start|>user
+{{ .Content }}<|im_end|>
+{{- else if eq .Role "assistant" }}
+<|im_start|>assistant
+{{ if .Content }}{{ .Content }}{{ if not $last }}<|im_end|>
+{{- else -}}<|im_end|>{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if and (ne .Role "assistant") $last }}
+<|im_start|>assistant
+{{ end -}}
+{{- end }}"""
+
+SYSTEM You are a helpful assistant.
+
+PARAMETER temperature 0
+PARAMETER num_ctx 4096
+PARAMETER stop <|im_end|>
+PARAMETER stop <|endoftext|>

@@ -1,0 +1,855 @@
+\documentclass[12pt,a4paper]{report}
+
+% ---- compile with pdfLaTeX (Overleaf default). Edit the lines below. -------------------
+\newcommand{\projecttitletext}{Local Multimodal RAG for Document Question Answering with a QLoRA-Adapted Reader}
+\newcommand{\headtitle}{LOCAL MULTIMODAL RAG FOR DOCUMENT QUESTION ANSWERING} % short title for the page header
+\newcommand{\department}{DEPT OF CSE-DS,ACSCE}
+\newcommand{\academicyear}{2026-27}
+% optional picture: shown only if the file exists in figures/ (used for website screenshots)
+\newcommand{\optfig}[3]{\IfFileExists{figures/#1.png}{\begin{figure}[H]\centering\includegraphics[width=#2\textwidth]{figures/#1.png}\caption{#3}\end{figure}}{}}
+% -----------------------------------------------------------------------------------------------
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}                 % Times for text and mathematics
+\usepackage[a4paper,left=1.5in,right=1in,top=1in,bottom=1in,headheight=15pt]{geometry}
+\usepackage{graphicx,float,array,longtable,colortbl,xcolor,enumitem,amsmath,amssymb,adjustbox,setspace,chngcntr}
+\usepackage[font=small,labelformat=empty,skip=4pt]{caption}
+\usepackage{fancyhdr,titlesec}
+\usepackage[hidelinks]{hyperref}
+\sloppy
+\emergencystretch=2em
+\setstretch{1.25}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
+\setlist{itemsep=2pt,topsep=3pt}
+\counterwithout{equation}{chapter}
+
+% ---- header and footer as in the college format -----------------------------------------------
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[C]{\footnotesize\headtitle}
+\fancyfoot[L]{\small\department}\fancyfoot[C]{\small\academicyear}\fancyfoot[R]{\small\thepage}
+\renewcommand{\headrulewidth}{1.2pt}\renewcommand{\footrulewidth}{1.2pt}
+\fancypagestyle{plain}{\fancyhf{}%
+  \fancyhead[C]{\footnotesize\headtitle}%
+  \fancyfoot[L]{\small\department}\fancyfoot[C]{\small\academicyear}\fancyfoot[R]{\small\thepage}%
+  \renewcommand{\headrulewidth}{1.2pt}\renewcommand{\footrulewidth}{1.2pt}}
+
+% ---- headings: CHAPTER 2 / LITERATURE SURVEY, then 2.1 ... in bold ----------------------------
+\titleformat{\chapter}[display]{\centering\bfseries}{\Large CHAPTER \thechapter}{10pt}{\Large\MakeUppercase}
+\titleformat{name=\chapter,numberless}[block]{\centering\bfseries\Large}{}{0pt}{\MakeUppercase}
+\titlespacing*{\chapter}{0pt}{0pt}{20pt}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.6em}{}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+{\Large\bfseries Dr ACS College of Engineering\par}
+\vspace{0.3cm}
+{\large Department of CSE-DS\par}
+\vspace{1cm}
+\includegraphics[width=4cm]{figures/logo.png}\par
+\vspace{1cm}
+{\Large\bfseries \projecttitletext\par}
+\vspace{1.5cm}
+{\large A Project Report\par}
+\vspace{1cm}
+\textbf{Project Associates}\par
+\vspace{0.3cm}
+\begin{tabular}{ll}
+Kurrath ul ain & (1AH23CD021)\\
+Tanisha Kiran & (1AH23CD056)\\
+Madhushree & (1AH23CD043)\\
+\end{tabular}\par
+\vspace{1cm}
+\textbf{Under the Guidance of}\par
+\vspace{0.3cm}
+Mrs. Sheethal Shanthappa\par
+\vfill
+\academicyear
+\end{titlepage}
+
+\pagenumbering{roman}
+\setcounter{page}{1}
+
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+Organisations that handle contracts, invoices, medical forms or technical drawings often cannot send those files to a cloud service. This work builds and evaluates cubic.ai, a local document question-answering application combining a quantised vision-language reader with document ingestion, dense retrieval, answer checks and page citations. On the disjoint 368-item test fold, the base and QLoRA-adapted 7B readers scored macro means of 0.807 and 0.820, respectively; the stratified paired-bootstrap interval for their difference was $-0.013$ to $+0.040$, so this experiment does not establish an accuracy gain. A 32B reference scored 0.830, but used its default image processing and two Tesla T4 GPUs, so it is not a hardware- or resolution-matched model-size comparison. During the observed workload, the application and model runner made no recorded external connection; the separate Ollama desktop tray made one update-check connection. A network-disabled test was not performed.
+
+
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+\chapter{Introduction}
+\section{Background}
+This project presents a local-first Agentic Multimodal RAG (retrieval-augmented generation) application for document question answering. A 4-bit quantised vision-language model (VLM) is configured to read complex documents locally, and a LangGraph pipeline routes each question, retrieves evidence, and checks the answer before it is shown. The reader model was adapted with QLoRA on DocVQA, InfographicVQA and ChartQA. Network monitoring did not record an external connection from the application during the observed workload, but network-disabled execution was not tested; this is not a guarantee of offline operation. In the title, ``QLoRA-adapted'' refers to this reader model; the embedding model used for retrieval is not fine-tuned.
+
+Organisations that handle contracts, invoices, medical forms or technical drawings often cannot send those files to a hosted service. Running the whole system on one computer removes that dependency, but it brings new limits: a small model, modest hardware, and no outside service to check the answers.
+
+\section{Existing Systems}
+Several tools already let a user chat with documents on their own computer:
+\begin{itemize}
+  \item \textbf{LM Studio:} local LLM execution, offline document chat and a user-friendly interface.
+  \item \textbf{AnythingLLM:} open-source local RAG, PDF and document chat, and local embeddings.
+  \item \textbf{PrivateGPT:} private offline document question answering with local embeddings and vector databases.
+  \item \textbf{Local-RAG:} open-source offline RAG over local files and vector databases.
+\end{itemize}
+These tools show that private document question answering is possible on a single computer. This project builds on the same idea and adds the features listed in Section 1.5.
+
+\section{Problem Statement}
+Existing systems for document intelligence typically suffer from two limitations:
+\begin{itemize}
+  \item \textbf{Privacy risks:} deployments that depend on cloud processing may create data-sovereignty issues and may not meet sensitive-data or air-gap requirements.
+  \item \textbf{Multimodal complexity:} text-only retrieval may miss spatially dependent information in tables, charts and diagrams.
+\end{itemize}
+\section{Objectives}
+\begin{itemize}
+  \item Run every stage locally and measure observed network connections without treating a sampled zero-egress result as a guarantee.
+  \item Read PDFs, Office files, images and speech, and convert them to one common structure that can be searched.
+  \item Use a quantised vision-language model, adapted with QLoRA, to read pages, tables and charts.
+  \item Route each question, retrieve evidence, check the answer before showing it, and cite the source page.
+  \item Measure accuracy, speed, retrieval quality, speech recognition, security and privacy, and test which parts of the pipeline actually help.
+\end{itemize}
+\section{Proposed System}
+The proposed system is a local-first Agentic Multimodal RAG application that integrates:
+\begin{itemize}
+  \item Multimodal ingestion and context-aware retrieval: PDFs, Office files, images and speech are converted to one structure and searched with a local vector index.
+  \item Agentic reasoning with answer verification: a router, retriever, reasoner, verifier and summarizer run as a LangGraph state graph, and a weak answer is flagged or retried.
+  \item QLoRA-based adaptation and quantised inference: the reader model is adapted with QLoRA and run in 4-bit form.
+  \item Persistent semantic memory: documents stay indexed between sessions, and each chat keeps its recent turns so follow-up questions are understood.
+  \item Local deployment: the system runs on a laptop CPU or a GPU; its model libraries are configured for local-cache loading, while network egress is measured separately.
+\end{itemize}
+\section{Contributions}
+\begin{itemize}
+  \item A five-stage pipeline (router, retriever, reasoner, verifier, summarizer) built as a LangGraph state graph, with per-user storage and sign-in.
+  \item An evaluation of base and QLoRA-adapted readers on a 368-item test fold from a 532-item document-disjoint benchmark sample, plus a separately configured 32B reference run.
+  \item Exploratory component ablations: a small summary proxy favored router-on requests, while a 100-question CPU comparison did not show an accuracy benefit from retry.
+  \item A bounded network observation: no external connection was recorded from the application or model runner during the measured workloads, one update-check connection came from the Ollama tray application, and network-disabled execution was not tested.
+  \item An honest list of what was not measured and what the results suggest improving.
+\end{itemize}
+\section{Organisation of the Report}
+Chapter 2 reviews related work. Chapter 3 describes the methodology and system design, and Chapter 4 lists the formulas used. Chapter 5 describes testing, Chapter 6 gives the results, and Chapter 7 presents the merits, the conclusion and the limitations.
+
+
+\chapter{Literature Survey}
+This chapter reviews six papers on offline language-model systems, retrieval-augmented generation (RAG) with several reasoning steps, and privacy-oriented assistants. Bibliographic details were checked against the publisher, arXiv or repository record of each paper.
+
+
+\section[Nikolakopoulos et al. (2025)]{Authors: Anastasios Nikolakopoulos, Antonios Litke, Alexandros Psychas, Eleni Veroni, Theodora Varvarigou (2025)}
+\noindent\textbf{Title:} Exploring the Potential of Offline LLMs in Data Science: A Study on Code Generation for Data Analysis
+
+\noindent\textbf{Work Carried Out:}
+
+Tested whether a stand-alone offline language model can write Python (Spark) code for data analysis from natural-language queries, using a code-specialised model \cite{r1}. The motivation is that some organisations cannot send sensitive data to cloud-hosted models.
+
+\noindent\textbf{Methodology:}
+\begin{itemize}
+  \item Two offline models were evaluated on 250 test queries each.
+  \item Each result was scored for correctness, a readability score from 1 to 3, execution errors and resource use.
+  \item Published in IEEE Access, 2025 (doi 10.1109/ACCESS.2025.3556973).
+\end{itemize}
+\noindent\textbf{Merits:}
+\begin{itemize}
+  \item Shows that offline code generation is feasible for sensitive data.
+  \item Scores readability and resource use as well as correctness.
+\end{itemize}
+\noindent\textbf{Demerits:}
+\begin{itemize}
+  \item Limited to code generation for data analysis.
+  \item Part of the generated code contained errors, incorrect logic or inefficiency.
+\end{itemize}
+
+\section[Alshahwan et al. (2024)]{Authors: Nadia Alshahwan, Mark Harman, Inna Harper, Alexandru Marginean, Shubho Sengupta, Eddy Wang (2024)}
+\noindent\textbf{Title:} Assured LLM-Based Software Engineering
+
+\noindent\textbf{Work Carried Out:}
+
+A six-page outline of a keynote on improving code with language models without a human in the loop, while keeping the code from regressing and showing measurable gains \cite{r2}.
+
+\noindent\textbf{Methodology:}
+\begin{itemize}
+  \item Generate-and-test approach inspired by Genetic Improvement.
+  \item Semantic filters discard generated code that fails the checks, which addresses hallucination.
+  \item A human acts only as the final reviewer.
+  \item Presented at InteNSE 2024, an ACM workshop held with ICSE in Lisbon (arXiv:2402.04380).
+\end{itemize}
+\noindent\textbf{Merits:}
+\begin{itemize}
+  \item Keeps unverified or regressing output from being accepted.
+  \item Gives a model for checking answers before they are shown.
+\end{itemize}
+\noindent\textbf{Demerits:}
+\begin{itemize}
+  \item A position paper; it proposes a direction and gives no large evaluation.
+\end{itemize}
+
+\section[Zhou et al. (2025)]{Authors: Chulun Zhou et al. (2025)}
+\noindent\textbf{Title:} HGMEM: Hypergraph-based Working Memory to Improve Multi-step RAG for Long-Context Complex Relational Modeling
+
+\noindent\textbf{Work Carried Out:}
+
+Proposes a hypergraph-based working memory for RAG that works in several steps over long contexts, so that later steps can build on evidence found earlier.
+
+\noindent\textbf{Methodology:}
+\begin{itemize}
+  \item The memory links related pieces of evidence across retrieval steps.
+  \item Authors are from The Chinese University of Hong Kong and WeChat AI.
+  \item Posted as arXiv:2512.23959 and accepted as an ICML 2026 poster under a shortened title.
+\end{itemize}
+\noindent\textbf{Merits:}
+\begin{itemize}
+  \item Helps multi-step retrieval reuse earlier evidence.
+\end{itemize}
+\noindent\textbf{Demerits:}
+\begin{itemize}
+  \item Aims at accuracy on long contexts; running on small local hardware or under privacy limits is not its focus.
+\end{itemize}
+
+\section[Zhu et al. (2026)]{Authors: Chiwei Zhu et al. (2026)}
+\noindent\textbf{Title:} A-RAG: Scaling Agentic Retrieval-Augmented Generation via Hierarchical Retrieval Interfaces
+
+\noindent\textbf{Work Carried Out:}
+
+Presents an agentic RAG framework in which the model itself makes the retrieval decisions instead of following a fixed pipeline.
+
+\noindent\textbf{Methodology:}
+\begin{itemize}
+  \item The model is given three tools: keyword search, semantic search and chunk read, which work at different levels of detail.
+  \item Evaluated on HotpotQA, 2WikiMultiHopQA, MuSiQue and GraphRAG-Bench.
+  \item Also studies how results scale with model size and test-time compute; code is released (arXiv:2602.03442).
+\end{itemize}
+\noindent\textbf{Merits:}
+\begin{itemize}
+  \item Turns retrieval into an active step chosen by the model.
+  \item Reports better results than earlier methods with a comparable or smaller number of retrieved tokens.
+\end{itemize}
+\noindent\textbf{Demerits:}
+\begin{itemize}
+  \item Evaluated with large hosted models, so hardware demand is high for local use.
+  \item A preprint.
+\end{itemize}
+
+\section[Bermuth et al. (2022)]{Authors: Daniel Bermuth, Alexander Poeppel, Wolfgang Reif (2022)}
+\noindent\textbf{Title:} Jaco: An Offline Running Privacy-aware Voice Assistant
+
+\noindent\textbf{Work Carried Out:}
+
+Built a voice assistant that runs completely offline, even on low-resource devices such as a Raspberry Pi, because users of cloud assistants cannot be sure how their commands are handled \cite{r5}.
+
+\noindent\textbf{Methodology:}
+\begin{itemize}
+  \item Skills extend the assistant.
+  \item The architecture is built around protecting privacy without restricting developers.
+  \item Supports several languages and is competitive with other voice assistants.
+  \item Published at the ACM/IEEE International Conference on Human-Robot Interaction, 2022, pp. 618--622 (doi 10.1109/HRI53351.2022.9889574).
+\end{itemize}
+\noindent\textbf{Merits:}
+\begin{itemize}
+  \item Shows that a useful assistant can run fully offline on small hardware.
+  \item Treats privacy as part of the architecture.
+\end{itemize}
+\noindent\textbf{Demerits:}
+\begin{itemize}
+  \item Handles spoken commands only; it does not read or answer questions about documents.
+\end{itemize}
+
+\section[Johansson and Riihonen (2025)]{Authors: Satu Johansson, Taneli Riihonen (2025)}
+\noindent\textbf{Title:} On the Military Applications of Large Language Models
+
+\noindent\textbf{Work Carried Out:}
+
+Examined practical military uses of language models. The authors asked Microsoft Copilot about such uses and reviewed its answers critically, and also considered whether Microsoft Azure could be used to build such applications \cite{r6}.
+
+\noindent\textbf{Methodology:}
+\begin{itemize}
+  \item Presented at the International Conference on Military Communications and Information Systems (ICMCIS), Oeiras, May 2025, NATO Science and Technology Organization.
+  \item Authors are from Tampere University (arXiv:2511.10093).
+  \item Concludes that summarisation and generation support many applications directly, while other abilities have niche uses.
+\end{itemize}
+\noindent\textbf{Merits:}
+\begin{itemize}
+  \item Shows why control of data matters in defence settings.
+  \item Reviews practical use cases.
+\end{itemize}
+\noindent\textbf{Demerits:}
+\begin{itemize}
+  \item Relies on a cloud assistant and cloud platform, so it does not address air-gapped operation.
+\end{itemize}
+
+\section{Summary of the Reviewed Papers}
+\begingroup\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.15}\setstretch{1.0}
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.73in}>{\raggedright\arraybackslash}p{1.63in}>{\raggedright\arraybackslash}p{2.11in}}
+\caption{Table 1: Reviewed papers.}\\
+\hline\rowcolor{gray!20} \textbf{Paper} & \textbf{Venue and year} & \textbf{Focus} \\ \hline
+\endfirsthead
+\hline\rowcolor{gray!20} \textbf{Paper} & \textbf{Venue and year} & \textbf{Focus} \\ \hline
+\endhead
+Nikolakopoulos et al. & IEEE Access, 2025 & Offline code generation for data analysis \\ \hline
+Alshahwan et al. & InteNSE (ACM), 2024 & Generate-and-test with filters for assured output \\ \hline
+Zhou et al. & arXiv, 2025 & Hypergraph working memory for multi-step RAG \\ \hline
+Zhu et al. & arXiv, 2026 & Agentic RAG with model-chosen retrieval tools \\ \hline
+Bermuth et al. & HRI (ACM/IEEE), 2022 & Offline, privacy-aware voice assistant \\ \hline
+Johansson and Riihonen & ICMCIS (NATO STO), 2025 & Military uses of language models \\ \hline
+\end{longtable}
+\endgroup
+\par\vspace{4pt}
+
+
+\section{Research Gap and Positioning}
+Prior work addresses complementary parts of document question answering. Donut studies OCR-free document understanding, while ColPali retrieves visually rich document pages using multi-vector vision-language representations and evaluates on ViDoRe \cite{r21,r22}. These differ from cubic.ai's text-chunk index: cubic.ai extracts page text and embeds it with all-MiniLM-L6-v2; it does not implement visual-page retrieval. Document VQA benchmarks include DocVQA, InfographicVQA and ChartQA, while Scene Text VQA studies text embedded in natural scenes \cite{r15,r16,r17,r18}. The tested reader is Qwen2.5-VL \cite{r7}; retrieval combines Sentence-BERT embeddings with BM25 and reciprocal-rank fusion \cite{r11,r12,r13}. In the separate text-QA experiment, the source questions come from SQuAD v2 \cite{r19}. RAG provides the general retrieval-augmented generation formulation, while Self-RAG learns retrieval and reflection decisions with special tokens \cite{r10,r23}; A-RAG exposes hierarchical retrieval tools to an agent, and HGMEM uses hypergraph working memory for multi-step reasoning \cite{r3,r4}. Assured LLM-based software engineering uses generate-and-test filters for code changes, but addresses code properties rather than evidence-grounded document answers \cite{r2}. cubic.ai instead uses a fixed LangGraph workflow and explicit confidence, evidence-match and numeric-claim checks; these are integration choices, not a new grounding algorithm. QLoRA reduces fine-tuning memory requirements, whereas methods such as AWQ specifically target low-bit inference \cite{r8,r24}. This report evaluates a Q4_K_M Ollama deployment and does not compare inference engines or quantization schemes. Offline work includes local LLM and voice-assistant systems, but the present network observations are not an air-gap certification \cite{r1,r5}. The project's contribution is therefore a local application integration and a set of bounded measurements, including failure cases and non-equivalent model comparisons, rather than a claim that the component methods are novel or that no related system combines them.
+
+
+\chapter{System Design}
+
+\section{Methodology}
+A question follows this path: input, multimodal processing, vector retrieval, agentic reasoning, verification, self-correction (retry) and verified output. The tools used at each step are:
+\begin{itemize}
+  \item \textbf{Ingestion: }PyMuPDF for PDFs, Office parsers for Word, Excel and PowerPoint files, and faster-whisper for speech. Pages with no text layer are read by the vision-language model; a separate OCR engine (PaddleOCR was considered in the project plan) is not used.
+  \item \textbf{Retrieval: }semantic search over a local Qdrant index of all-MiniLM-L6-v2 embeddings.
+  \item \textbf{Reasoning: }LangGraph and a local 4-bit vision-language model (Qwen2.5-VL-7B-Instruct adapted with QLoRA).
+  \item \textbf{Adaptation: }QLoRA on DocVQA, ChartQA and InfographicVQA.
+  \item \textbf{Evaluation: }ANLS, relaxed accuracy, exact match, F1, Recall@k, MRR, word error rate, calibration error, and the retry (self-correction) rate.
+\end{itemize}
+\section{System Flow}
+The review design describes nine stages from user input to structured output. Each stage maps to a part of the implementation:
+\begin{itemize}
+  \item \textbf{Unified perception interface: }the browser page and the upload, query and transcription endpoints.
+  \item \textbf{Multimodal parsing layer: }the PDF, Office, image and audio readers that produce one structured schema.
+  \item \textbf{Agentic orchestration engine: }the LangGraph state graph and its router.
+  \item \textbf{Multimodal reasoning engine: }the fine-tuned 4-bit Qwen2.5-VL-7B reader.
+  \item \textbf{Verification and audit module: }the verifier (confidence, grounding and number checks) and the ``How it answered'' drawer that lists every step.
+  \item \textbf{Persistent semantic memory: }the Qdrant index, the saved page readings and the per-chat session memory.
+  \item \textbf{Response synthesis engine: }the summarizer and the writer model.
+  \item \textbf{Structured output interface: }the chat view with source chips, copy buttons and suggested follow-up questions.
+\end{itemize}
+
+\section{System architecture}
+cubic.ai is arranged in five layers (Figure 1). The interface layer is one web page served by the application. The service layer, a FastAPI application, signs users in and keeps each person's documents apart. The reasoning layer is a LangGraph state graph. The knowledge layer holds the extracted page text and a Qdrant vector index. The model layer serves the language, vision and speech models locally. The models are loaded from disk with network access switched off.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.87\textwidth]{figures/architecture.png}
+\caption{Figure 1: Layered architecture of cubic.ai.}
+\end{figure}
+
+
+\section{Question pipeline}
+A question passes through five stages (Figure 2). The router decides what kind of request it is: lookup, summary, advice, image question, or a request for code, a formula or an architecture sketch. The retriever fetches evidence from the vector index, or reads a small document whole. The reasoner, a fine-tuned vision-language model, extracts a short answer with a confidence score. The verifier accepts the answer or sends it back for another attempt on a cropped page region and then on wider text. The summarizer keeps the verified facts and has a smaller writer model phrase the reply. When every attempt fails, the system says it is not sure instead of presenting a guess.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/pipeline_flow.png}
+\caption{Figure 2: Flow of a question through the agentic pipeline.}
+\end{figure}
+
+
+\section{Component skeleton}
+Figure 3 shows how the source files fit together. Each file has one job, and the pipeline state record is the only object that travels between the reasoning stages.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.00\textwidth]{figures/component_skeleton.png}
+\caption{Figure 3: Skeleton of the main modules and the data they use.}
+\end{figure}
+
+
+\section{Fine-tuning skeleton}
+The reader model is adapted with QLoRA (Figure 4). The base weights stay frozen in 4-bit form, and only two small matrices per projection layer are trained.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.97\textwidth]{figures/qlora_skeleton.png}
+\caption{Figure 4: Structure of the QLoRA adaptation.}
+\end{figure}
+
+
+\section{Inputs and outputs}
+\begingroup\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.15}\setstretch{1.0}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.90in}>{\raggedright\arraybackslash}p{1.97in}>{\raggedright\arraybackslash}p{2.60in}}
+\caption{Table 2: Accepted inputs.}\\
+\hline\rowcolor{gray!20} \textbf{Input} & \textbf{Formats} & \textbf{How it is ingested} \\ \hline
+\endfirsthead
+\hline\rowcolor{gray!20} \textbf{Input} & \textbf{Formats} & \textbf{How it is ingested} \\ \hline
+\endhead
+Documents & PDF, DOCX, XLSX, PPTX, HTML, JSON, TXT, MD, CSV & Text layer and page images extracted; pages with no text are read visually \\ \hline
+Images & PNG, JPG, WEBP & Kept as page images; a visual reading is stored as searchable text \\ \hline
+Audio & WAV, MP3, M4A, OGG, FLAC, WEBM & Transcribed on the device with faster-whisper \\ \hline
+Question & Typed or spoken & Spoken questions are transcribed locally first \\ \hline
+\end{longtable}
+\endgroup
+\par\vspace{4pt}
+
+Each answer appears as formatted text with source chips (file and page), the model and time used, and a drawer that lists every pipeline step. Code, formulas and architecture sketches appear in blocks with a copy button.
+
+
+\section{User Interface}
+The interface is a single web page served by the application. After signing in, the user uploads documents, images or recordings, asks a question by typing or speaking, and reads the answer with the source pages beside it. Replies end with suggested follow-up questions and, for summaries, an offer to continue.
+
+\optfig{ui_login}{0.8}{Figure 6: Sign-in screen.}
+\optfig{ui_upload}{0.8}{Figure 7: Uploading a document and its indexing status.}
+\optfig{ui_answer}{0.8}{Figure 8: An answer with source chips.}
+\optfig{ui_summary}{0.8}{Figure 9: A summary with suggested follow-up questions.}
+
+\chapter{Mathematical Formulation}
+This chapter lists the main formulas that the system and its evaluation use. Values such as thresholds and hyper-parameters are those set in the source code.
+
+
+\section{Retrieval}
+Each text chunk and each question is turned into a vector by all-MiniLM-L6-v2, and Qdrant ranks chunks by cosine similarity:
+
+\begin{equation}
+\adjustbox{max width=\textwidth}{$\displaystyle \mathrm{sim}(\mathbf{q},\mathbf{d})=\frac{\mathbf{q}\cdot\mathbf{d}}{\lVert\mathbf{q}\rVert\,\lVert\mathbf{d}\rVert}$}
+\end{equation}
+\noindent\textit{where} q is the question vector and d a chunk vector.
+
+For keyword search, BM25 is used with k\textsubscript{1} = 1.5 and b = 0.75:
+
+\begin{equation}
+\adjustbox{max width=\textwidth}{$\displaystyle \mathrm{BM25}(q,d)=\sum_{t\in q}\mathrm{IDF}(t)\,\frac{f(t,d)\,(k_1+1)}{f(t,d)+k_1\left(1-b+b\,\frac{|d|}{\mathrm{avgdl}}\right)}$}
+\end{equation}
+\begin{equation}
+\adjustbox{max width=\textwidth}{$\displaystyle \mathrm{IDF}(t)=\ln\!\left(1+\frac{N-n_t+0.5}{n_t+0.5}\right)$}
+\end{equation}
+\noindent\textit{where} f(t,d) is the count of term t in chunk d; |d| the chunk length and avgdl the mean chunk length; N the number of chunks and n\textsubscript{t} the number containing t.
+
+The dense and keyword rankings are merged by reciprocal rank fusion:
+
+\begin{equation}
+\adjustbox{max width=\textwidth}{$\displaystyle \mathrm{RRF}(d)=\sum_{r\in R}\frac{1}{k+\mathrm{rank}_r(d)},\qquad k=60$}
+\end{equation}
+\noindent\textit{where} R is the set of rankings being merged and rank\textsubscript{r}(d) the position of chunk d in ranking r.
+
+
+\section{Fine-tuning and quantisation}
+In LoRA the pre-trained weight matrix W\textsubscript{0} is frozen and a low-rank update is learned \cite{r9}. Here r = 16 and $\alpha$ = 32, so 47.6 million of 8.34 billion parameters (0.57 \%) are trained:
+
+\begin{equation}
+\adjustbox{max width=\textwidth}{$\displaystyle W'=W_0+\frac{\alpha}{r}BA,\quad B\in\mathbb{R}^{d\times r},\ A\in\mathbb{R}^{r\times k},\ r\ll\min(d,k)$}
+\end{equation}
+For 4-bit storage the weights are quantised block by block with a scale s\textsubscript{b}, where Q maps to one of 16 levels (the NormalFloat-4 grid in QLoRA, and Q4\_K\_M in the exported GGUF file):
+
+\begin{equation}
+\adjustbox{max width=\textwidth}{$\displaystyle \hat{w}=s_b\,Q\!\left(\frac{w}{s_b}\right),\qquad s_b=\max_{w\in\text{block }b}|w|$}
+\end{equation}
+
+The saved \texttt{train-qlora-quick600.ipynb} metadata records 600 training examples (200 each from DocVQA, ChartQA and InfographicVQA), rank 16, $\alpha=32$, dropout 0.05, learning rate $2\times10^{-4}$, per-device batch size 1, gradient accumulation 4, paged AdamW 8-bit, BF16, gradient checkpointing, a 262,144-pixel image cap, and target modules \texttt{q\_proj}, \texttt{k\_proj}, \texttt{v\_proj}, \texttt{o\_proj}, \texttt{gate\_proj}, \texttt{up\_proj} and \texttt{down\_proj}. It records five planned epochs, one epoch-level loss record, and progress at step 222 of 750, but does not establish that five epochs completed or link that run unambiguously to the evaluated GGUF. A separate supplied configuration records one epoch, learning rate $3\times10^{-4}$ and gradient accumulation 8; the evaluated checkpoint's exact configuration therefore remains unresolved. The training seed is not recorded. These missing provenance details limit exact reproduction; the values above describe saved metadata, not a verified completed schedule.
+
+\section{Confidence and verification}
+The model's confidence in an answer is the geometric mean of its token probabilities, taken from the Ollama log-probabilities:
+
+\begin{equation}
+\adjustbox{max width=\textwidth}{$\displaystyle c=\exp\!\left(\frac{1}{n}\sum_{i=1}^{n}\log p_i\right)$}
+\end{equation}
+\noindent\textit{where} p\textsubscript{i} is the probability of the i-th generated token and n the number of tokens.
+
+The verifier accepts a short extracted answer a when it is confident, appears in the retrieved evidence E, and contains no number that the evidence lacks:
+
+\begin{equation}
+\adjustbox{max width=\textwidth}{$\displaystyle \mathrm{accept}=[c\ge 0.60]\wedge[\mathrm{match}(a,E)\ge 0.80]\wedge[\mathrm{nums}(a)\subseteq E]$}
+\end{equation}
+
+\section{Evaluation metrics}
+Answer quality uses each benchmark's official metric. DocVQA and InfographicVQA use ANLS, where NL is the normalised Levenshtein distance between the prediction a and the reference o:
+
+\begin{equation}
+\adjustbox{max width=\textwidth}{$\displaystyle \mathrm{ANLS}=\frac{1}{N}\sum_{i=1}^{N}\max_{j}\,s(a_{ij},o_i)$}
+\end{equation}
+\begin{equation}
+\adjustbox{max width=\textwidth}{$\displaystyle s(a_{ij},o_i)=\begin{cases}1-\mathrm{NL}(a_{ij},o_i)&\mathrm{NL}<\tau\\0&\text{otherwise}\end{cases},\quad\tau=0.5$}
+\end{equation}
+ChartQA uses relaxed accuracy, which tolerates a 5 \% error on numbers:
+
+\begin{equation}
+\adjustbox{max width=\textwidth}{$\displaystyle \mathrm{Acc}_{\mathrm{relaxed}}=\frac{1}{N}\sum_{i=1}^{N}\mathbf{1}\!\left[\frac{|\hat{y}_i-y_i|}{|y_i|}\le 0.05\right]$}
+\end{equation}
+Text answers are also scored by token-level F\textsubscript{1} against the reference tokens T:
+
+\begin{equation}
+\adjustbox{max width=\textwidth}{$\displaystyle F_1=\frac{2PR}{P+R},\quad P=\frac{|\hat{T}\cap T|}{|\hat{T}|},\quad R=\frac{|\hat{T}\cap T|}{|T|}$}
+\end{equation}
+Retrieval quality is measured by Recall@k and mean reciprocal rank, and speech recognition by word error rate and real-time factor:
+
+\begin{equation}
+\adjustbox{max width=\textwidth}{$\displaystyle \begin{aligned}\mathrm{Recall@}k&=\frac{1}{|Q|}\sum_{q\in Q}\mathbf{1}[\mathrm{rank}_q\le k]\\ \mathrm{MRR}&=\frac{1}{|Q|}\sum_{q\in Q}\frac{1}{\mathrm{rank}_q}\end{aligned}$}
+\end{equation}
+\begin{equation}
+\adjustbox{max width=\textwidth}{$\displaystyle \mathrm{WER}=\frac{S+D+I}{N_{\mathrm{ref}}},\qquad \mathrm{RTF}=\frac{T_{\mathrm{process}}}{T_{\mathrm{audio}}}$}
+\end{equation}
+\noindent\textit{where} S, D and I are substituted, deleted and inserted words and N\textsubscript{ref} the number of reference words.
+
+For ANLS, predictions and references are lowercased and whitespace is collapsed; punctuation is retained. The additional exact-match and token-F1 measures lowercase, strip punctuation, remove the articles \textit{a}, \textit{an} and \textit{the}, and collapse whitespace. ChartQA relaxed accuracy parses numeric answers and accepts relative error at most 5 \%; nonnumeric answers require a case-insensitive exact match. For the image benchmark results, per-dataset confidence intervals use 2,000 percentile-bootstrap resamples with seed 0. Macro intervals use 2,000 draws from Python's \texttt{random.Random(0)}: questions are resampled with replacement within each benchmark, benchmark means are computed, and the three means are averaged with equal weight; the 95\% endpoints are ordered draws 51 and 1,950. For paired macro intervals, the same within-benchmark question resamples are applied to matched model-score pairs. The generated report's one-sided paired-bootstrap test also uses 2,000 matched-question resamples and seed 0; its p-value is the fraction of resamples in which system A's pooled per-item score is no greater than system B's. This pooled test is distinct from the stratified macro interval. These intervals describe the sampled questions, not variation across training runs.
+
+Calibration of the confidence score is reported as expected calibration error over M = 10 confidence bins B\textsubscript{m}:
+
+\begin{equation}
+\adjustbox{max width=\textwidth}{$\displaystyle \mathrm{ECE}=\sum_{m=1}^{M}\frac{|B_m|}{n}\,\bigl|\mathrm{acc}(B_m)-\mathrm{conf}(B_m)\bigr|,\qquad M=10$}
+\end{equation}
+
+\section{Access control}
+Passwords are stored as salted PBKDF2-HMAC-SHA256 hashes with 240,000 iterations. A session is an HttpOnly cookie that holds the user name and an expiry time P, signed with a random 32-byte key K and valid for 12 hours:
+
+\begin{equation}
+\adjustbox{max width=\textwidth}{$\displaystyle \mathrm{token}=P\,\Vert\,\mathrm{HMAC}_K(P),\qquad P=\{u,\mathrm{exp}\}$}
+\end{equation}
+\begin{equation}
+\adjustbox{max width=\textwidth}{$\displaystyle h=\mathrm{PBKDF2}(pw,\mathrm{salt},240000)$}
+\end{equation}
+
+\chapter{System Testing}
+
+\section{Tests carried out}
+\begin{itemize}
+  \item \textbf{Unit tests. }test\_pipeline\_offline.py replaces the model with small fakes to check routing and safety logic; test\_qdrant\_vault.py checks indexing and search with a deterministic embedder.
+  \item \textbf{Integration tests. }stress\_test\_final.py runs exact, paraphrased, unanswerable, spoken and malformed questions; e2e\_server.py and e2e\_browser.py drive the real web application.
+  \item \textbf{Privacy test. }egress\_check.py installs a socket guard before any import and records every connection and DNS lookup.
+  \item \textbf{Manual and acceptance tests. }Sign-in, every upload type, typed and spoken questions, source drawer and chat switching were exercised by hand.
+\end{itemize}
+
+\section{Additional tests to run}
+Table 3 lists the additional tests that were planned after the first results and the outcome of each. Three further tests (T3, T9 and T12), the second parts of T6 and T11, and the repeats of T1 at 1,638,400 pixels and T2 were not completed and are listed as future work in Section 5.3.
+
+\begingroup\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.15}\setstretch{1.0}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.30in}>{\raggedright\arraybackslash}p{1.35in}>{\raggedright\arraybackslash}p{1.52in}>{\raggedright\arraybackslash}p{0.96in}>{\raggedright\arraybackslash}p{0.52in}>{\raggedright\arraybackslash}p{0.52in}}
+\caption{Table 3: Additional tests and their outcome.}\\
+\hline\rowcolor{gray!20} \textbf{ID} & \textbf{Test} & \textbf{Why it is needed} & \textbf{How to run} & \textbf{Result} & \textbf{Date / notes} \\ \hline
+\endfirsthead
+\hline\rowcolor{gray!20} \textbf{ID} & \textbf{Test} & \textbf{Why it is needed} & \textbf{How to run} & \textbf{Result} & \textbf{Date / notes} \\ \hline
+\endhead
+T1 & Equal-resolution comparison of the fine-tuned and base 7B models (same pixel budget) & A shared image budget is needed for a fair reader comparison & evaluate.py with one --max-pixels value & Done at 262k px & +0.013 macro difference (95\% CI [$-$0.013, +0.040]) on 368 test items; 1.6M repeat failed (Table 4) \\ \hline
+T2 & Repeat the cascade (3B then 7B) after fixing the confidence threshold & The 3B run broke part-way (387 of 532 answers are question marks), so no valid cascade number exists & evaluate.py report on a repeated run & No valid result & Full run failed: server stopped; cascade still unmeasured \\ \hline
+T4 & Ablation: verifier off, retry off, router off & Needed to characterize the agentic components, not to claim a conclusive improvement & eval\_textqa.py with flags & Done, exploratory & Retry helped 1 of 31, hurt 2; router proxy on 16/16 vs off 6/16 (Tables 13, 14) \\ \hline
+T5 & Abstention test on unanswerable questions after prompt or threshold changes & Correct refusal is 17.0 \% for the fine-tuned model against 49.0 \% for the base & eval\_textqa.py & Done (post-hoc) & t = 0.70: refusal 18 \% to 51 \%, false refusal 17 \% (Table 12) \\ \hline
+T6 & Hybrid or BM25 retrieval as the product default; end-to-end answer effect & BM25 and hybrid beat dense retrieval in the retrieval test & eval\_retrieval.py then eval\_textqa.py & Partly done & Retrieval part in Table 6; end-to-end answers not run \\ \hline
+T7 & Retrieval on scanned or noisy documents & The retrieval test used clean Wikipedia PDFs only & eval\_retrieval.py on an OCR set & Done (synthetic) & BM25 R@1 0.81 to 0.65 at 10 \% errors (Table 11) \\ \hline
+T8 & Table-only and diagram-only subsets of the benchmarks & A subset analysis may characterize performance but is not a substitute for the common-fold comparison & evaluate.py on a labelled subset & Exploratory only & First-run subsets are image-budget-confounded; diagram subset has 13 items and is not used for a claim \\ \hline
+T10 & CPU laptop latency and memory & Only GPU timings exist; a first image read takes minutes on the laptop & bench\_efficiency.py & Done & Cold 34 s text, 160 s image; warm 2.5 s / 4.6 s; runner 8.4 GB RAM (Table 9) \\ \hline
+T11 & Network egress of the model server while answering, then the whole workload with the network disabled & The privacy test covers the application, not the Ollama process & egress\_check.py --watch-processes ollama llama-server & Partly done & Runner and server 0 external; tray app 1 (updater). Network-off run not done \\ \hline
+T13 & Security and multi-user tests: lock-out, session expiry, cross-user access, concurrent users & Needed before several users share one host & manual plus script & Done & 44 of 45 checks passed; 1 failed, 2 observations (Table 10) \\ \hline
+T14 & Reference comparison with a larger open model on the held-out set & A larger-model reference is useful, but settings must be comparable for a model-size claim & evaluate.py with a reference model & Done, non-equivalent & 32B macro 0.830 on the test fold; default image processing and two T4 GPUs (Table 4) \\ \hline
+\end{longtable}
+\endgroup
+\par\vspace{4pt}
+
+
+\section{Future metrics and improvements}
+The following measurements were not made. None of the claims in this report depends on them.
+
+\begingroup\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.15}\setstretch{1.0}
+\begin{longtable}{>{\raggedright\arraybackslash}p{2.06in}>{\raggedright\arraybackslash}p{2.06in}>{\raggedright\arraybackslash}p{1.35in}}
+\caption{Table 3b: Future metrics.}\\
+\hline\rowcolor{gray!20} \textbf{Future metric} & \textbf{Why it would help} & \textbf{What it needs} \\ \hline
+\endfirsthead
+\hline\rowcolor{gray!20} \textbf{Future metric} & \textbf{Why it would help} & \textbf{What it needs} \\ \hline
+\endhead
+Retraining with the label-masking fix, three random seeds, loss curves & Checkpoint provenance and completed training schedule are unresolved; seed-to-seed variation is unknown & About 12 GPU hours \\ \hline
+Hand-labelled faithfulness check of about 100 answers & Gives a measured rate of hallucinations caught by the verifier & Independent human labelling \\ \hline
+Question answering from spoken questions & Only transcription error is measured, not its effect on answers & Offline speech synthesis, transcription and the pipeline \\ \hline
+Equal-image-size comparison at 1,638,400 pixels on all 532 questions & The first attempt failed when the model server stopped; a 120-question preliminary run showed no significant difference & A GPU session with the server kept running \\ \hline
+Cascade of a 3B model and the fine-tuned model on all 532 questions & The first attempt failed for the same reason, so no valid cascade result exists & A GPU session with the server kept running \\ \hline
+End-to-end answers with hybrid retrieval & Hybrid and BM25 retrieval beat dense retrieval, but the effect on final answers is not measured & Hybrid retrieval built into the product, then the text-QA test \\ \hline
+Whole workload with the network disabled & Would confirm the privacy result without relying on the guard alone & Switching the network adapter off during the run \\ \hline
+\end{longtable}
+\endgroup
+\par\vspace{4pt}
+
+The results also point to improvements to the system itself:
+
+\begingroup\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.15}\setstretch{1.0}
+\begin{longtable}{>{\raggedright\arraybackslash}p{2.65in}>{\raggedright\arraybackslash}p{2.92in}}
+\caption{Table 3c: Improvements suggested by the results.}\\
+\hline\rowcolor{gray!20} \textbf{Improvement} & \textbf{Evidence from this report} \\ \hline
+\endfirsthead
+\hline\rowcolor{gray!20} \textbf{Improvement} & \textbf{Evidence from this report} \\ \hline
+\endhead
+Run end-to-end tests before changing the dense retrieval default & BM25 and hybrid improve retrieval metrics, but their effect on answer quality is unmeasured (Tables 6 and 11) \\ \hline
+Limit retry to low-confidence answers, or switch it off by default & Retry changed the result for 3 of 31 retried questions and used 31 \% of reasoning time (Table 13) \\ \hline
+Raise the refusal threshold for unanswerable questions & A threshold of 0.70 raises correct refusals from 18 \% to 51 \% at a cost of 17 \% wrong refusals (Table 12) \\ \hline
+Reject malformed login requests with a client error & One security check failed: a malformed login body returns HTTP 500 (Table 10) \\ \hline
+Count failed logins per account and revoke tokens at logout & Lock-out is per address and logout does not revoke the token (Section 6.5) \\ \hline
+Turn off the Ollama automatic update check for air-gapped installs & The tray application opened one external connection (Section 6.3) \\ \hline
+Test retrieval on genuinely scanned pages and with more diagram questions & The noisy-text test is synthetic and the first-run diagram subset has 13 items \\ \hline
+\end{longtable}
+\endgroup
+\par\vspace{4pt}
+
+
+\chapter{Results}
+All numbers come from scripts in the project. Deployment tests used an 11th-generation Intel Core i3-1125G4 laptop with 23.7 GB of memory and no GPU. GPU measurements used a Tesla T4.
+
+
+\section{Answer quality on document benchmarks}
+The held-out sample contains 532 questions: 200 sampled from ChartQA's 2,500-question test split; 200 DocVQA questions sampled from its validation pool across 381 eligible documents after excluding 905 documents represented in training; and 132 InfographicVQA validation questions, one from each eligible document after excluding 368 training documents. The sampler uses seed 2026, selects at most one question per document for DocVQA and InfographicVQA, then shuffles the records. The evaluation script assigns 164 questions to calibration and 368 to test by MD5 of the item ID (integer hash modulo 10 below 3 is calibration); the test fold has 138 ChartQA, 135 DocVQA and 95 InfographicVQA items. All three model logs contain matched results for this test fold.
+
+The following is an inference-only reader evaluation: it sends each question and image directly to Ollama and does not run retrieval, routing, verification or retry. Thus it measures model answer quality, not end-to-end cubic.ai quality.
+
+\begingroup\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.15}\setstretch{1.0}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.75in}>{\raggedright\arraybackslash}p{1.90in}>{\raggedright\arraybackslash}p{0.80in}>{\raggedright\arraybackslash}p{1.90in}}
+\caption{Table 4: Complete reader comparison on the common 368-question test fold.}\\
+\hline\rowcolor{gray!20} \textbf{Model} & \textbf{Per-dataset official score [95\% CI]} & \textbf{Unweighted macro [95\% CI]} & \textbf{Image setting, hardware and latency p50/p95 (s)} \\ \hline
+\endfirsthead
+\hline\rowcolor{gray!20} \textbf{Model} & \textbf{Per-dataset official score [95\% CI]} & \textbf{Unweighted macro [95\% CI]} & \textbf{Image setting, hardware and latency p50/p95 (s)} \\ \hline
+\endhead
+Base Qwen2.5-VL-7B & ChartQA (n=138): 0.833 [0.768, 0.891]\par DocVQA (n=135): 0.914 [0.866, 0.952]\par InfographicVQA (n=95): 0.673 [0.581, 0.762] & 0.807 [0.767, 0.846] & Q4\_K\_M; max 262,144 pixels; 1 Tesla T4; 2.2/2.4 \\ \hline
+QLoRA-adapted Qwen2.5-VL-7B & ChartQA (n=138): 0.855 [0.797, 0.913]\par DocVQA (n=135): 0.922 [0.880, 0.957]\par InfographicVQA (n=95): 0.683 [0.591, 0.771] & 0.820 [0.782, 0.856] & Q4\_K\_M; max 262,144 pixels; 1 Tesla T4; 2.1/2.4 \\ \hline
+Qwen2.5-VL-32B reference & ChartQA (n=138): 0.848 [0.790, 0.906]\par DocVQA (n=135): 0.909 [0.864, 0.949]\par InfographicVQA (n=95): 0.733 [0.645, 0.814] & 0.830 [0.793, 0.867] & Q4\_K\_M; default image processing (server maximum 3,211,264 pixels); 2 Tesla T4s; 7.5/9.9; \textbf{non-equivalent} \\ \hline
+\end{longtable}
+\endgroup
+\par\vspace{4pt}
+
+ChartQA uses relaxed accuracy; DocVQA and InfographicVQA use ANLS. Per-dataset intervals are percentile bootstrap intervals; macro intervals resample questions within each benchmark before taking the unweighted mean. Each uses 2,000 resamples and seed 0. The 7B runs share the image-pixel cap and one-GPU setting. The 32B run used its default image processing and two GPUs; the 3,211,264-pixel value is a server maximum, not the resolution used by every image. Its result is therefore a reference point, not a controlled model-size comparison.
+
+On the matched 7B test items, the adapted-minus-base macro difference is +0.013 (stratified paired-bootstrap 95\% CI [$-$0.013, +0.040]); the interval includes zero, so this experiment does not establish an accuracy gain. The corresponding macro differences are +0.023 [$-$0.014, +0.061] for 32B versus base and +0.010 [$-$0.024, +0.045] for 32B versus adapted 7B. These comparisons also do not account for training-run variation. A separate paired-bootstrap test in the generated report gives one-sided p=0.141 for adapted 7B over base; it likewise does not support a statistically reliable gain.
+
+
+\section{Question answering on text documents}
+\begingroup\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.15}\setstretch{1.0}
+\begin{longtable}{>{\raggedright\arraybackslash}p{2.68in}>{\raggedright\arraybackslash}p{0.89in}>{\raggedright\arraybackslash}p{0.89in}>{\raggedright\arraybackslash}p{0.89in}}
+\caption{Table 5: Text-document question answering through the full pipeline.}\\
+\hline\rowcolor{gray!20} \textbf{Metric} & \textbf{Fine-tuned} & \textbf{Base 7B} & \textbf{Base 3B} \\ \hline
+\endfirsthead
+\hline\rowcolor{gray!20} \textbf{Metric} & \textbf{Fine-tuned} & \textbf{Base 7B} & \textbf{Base 3B} \\ \hline
+\endhead
+Exact match (answerable, n = 200) & 70.5 \% & 64.5 \% & 63.5 \% \\ \hline
+Token F1 (answerable) & 80.2 \% & 74.3 \% & 75.8 \% \\ \hline
+Correct refusal (unanswerable, n = 100) & 17.0 \% & 49.0 \% & 30.0 \% \\ \hline
+Answers not found in the document & 1.8 \% & 2.9 \% & 3.4 \% \\ \hline
+Latency p50 (s) & 0.71 & 0.74 & 0.37 \\ \hline
+\end{longtable}
+\endgroup
+\par\vspace{4pt}
+
+With paraphrased questions exact match fell from 70.5 \% to 59.5 \%, and with simulated speech-recognition errors to between 64.5 \% and 68.5 \%. The weak point is refusal: the fine-tuned model declines unanswerable questions far less often than the base model (test T5).
+
+
+\section{Retrieval, speech and privacy}
+\begingroup\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.15}\setstretch{1.0}
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.20in}>{\raggedright\arraybackslash}p{1.20in}>{\raggedright\arraybackslash}p{0.58in}>{\raggedright\arraybackslash}p{0.58in}>{\raggedright\arraybackslash}p{0.65in}>{\raggedright\arraybackslash}p{0.78in}}
+\caption{Table 6: Retrieval quality for three methods on clean extracted text (1,000 questions).}\\
+\hline\rowcolor{gray!20} \textbf{Search scope} & \textbf{Method} & \textbf{R@1} & \textbf{R@5} & \textbf{MRR} & \textbf{nDCG@5} \\ \hline
+\endfirsthead
+\hline\rowcolor{gray!20} \textbf{Search scope} & \textbf{Method} & \textbf{R@1} & \textbf{R@5} & \textbf{MRR} & \textbf{nDCG@5} \\ \hline
+\endhead
+Within document & Dense (MiniLM) & 0.659 & 0.911 & 0.769 & 0.799 \\ \hline
+Within document & BM25 & 0.816 & 0.944 & 0.874 & 0.888 \\ \hline
+Within document & Hybrid (RRF) & 0.749 & 0.952 & 0.838 & 0.863 \\ \hline
+Across corpus & Dense (MiniLM) & 0.627 & 0.883 & 0.738 & 0.767 \\ \hline
+Across corpus & BM25 & 0.794 & 0.920 & 0.855 & 0.867 \\ \hline
+Across corpus & Hybrid (RRF) & 0.735 & 0.944 & 0.826 & 0.851 \\ \hline
+\end{longtable}
+\endgroup
+\par\vspace{4pt}
+
+\begingroup\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.15}\setstretch{1.0}
+\begin{longtable}{>{\raggedright\arraybackslash}p{2.00in}>{\raggedright\arraybackslash}p{1.20in}>{\raggedright\arraybackslash}p{1.50in}}
+\caption{Table 7: Speech recognition on 150 LibriSpeech test-clean utterances \cite{r20} (17.4 min, CPU, int8, beam 1).}\\
+\hline\rowcolor{gray!20} \textbf{Whisper size} & \textbf{WER} & \textbf{Real-time factor} \\ \hline
+\endfirsthead
+\hline\rowcolor{gray!20} \textbf{Whisper size} & \textbf{WER} & \textbf{Real-time factor} \\ \hline
+\endhead
+base & 7.92 \% & 0.25 \\ \hline
+tiny & 9.42 \% & 0.14 \\ \hline
+\end{longtable}
+\endgroup
+\par\vspace{4pt}
+
+Retrieval metrics use automatically identified gold chunks containing answer text, over 20 Wikipedia articles rendered as 144 text-native PDF pages. BM25 had the best R@1 in both scopes; hybrid RRF had the best R@5. These are retrieval-quality measurements, not answer-accuracy results: dense, BM25 and hybrid were not each evaluated end-to-end with answer generation, and the shipped pipeline uses dense retrieval. The test used clean extracted text, so it does not represent scanned-page OCR errors (test T7). The word error rate is above published figures for the Whisper base model \cite{r14}; the int8 model, beam size 1 and a 150-utterance sample are possible contributing factors, not tested explanations.
+
+During a ten-step application workload, no external connection or external DNS lookup was observed; 18 loopback connections were recorded. A control run with online checks enabled recorded 99 DNS lookups. In two operating-system sampling windows covering about 12 minutes of text and image questions, no external connection was recorded for the Ollama server or model runner. One HTTPS connection to a GitHub address came from the separate Ollama desktop tray application; its log identifies this as an update check. These are observations from application instrumentation and sampled operating-system connection tables, not a guarantee of offline or air-gapped operation; brief connections may be missed. A network-disabled or adapter-off test was not performed. For a strictly air-gapped installation, disable the automatic update check and enforce the network restriction outside the application.
+
+\begingroup\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.15}\setstretch{1.0}
+\begin{longtable}{>{\raggedright\arraybackslash}p{4.42in}>{\raggedright\arraybackslash}p{1.15in}}
+\caption{Table 8: Privacy checks.}\\
+\hline\rowcolor{gray!20} \textbf{Check} & \textbf{Result} \\ \hline
+\endfirsthead
+\hline\rowcolor{gray!20} \textbf{Check} & \textbf{Result} \\ \hline
+\endhead
+External connection attempts by the application (Python level) & 0 \\ \hline
+External DNS lookups by the application & 0 \\ \hline
+Loopback connections (application to local services) & 18 \\ \hline
+External connections in the operating-system table (43 samples) & 0 \\ \hline
+Negative control: DNS lookups recorded when online checks were enabled & 99 \\ \hline
+External connections by the Ollama server and model runner (569 samples over two windows) & 0 \\ \hline
+External connections by the Ollama desktop tray application (update check) & 1 \\ \hline
+\end{longtable}
+\endgroup
+\par\vspace{4pt}
+
+
+\section{CPU efficiency}
+The benchmark ran the fine-tuned model through Ollama on the i3 laptop with no GPU, three runs per setting. Cold means the first call after the model was unloaded; warm means the model was already in memory.
+
+\begingroup\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.15}\setstretch{1.0}
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.98in}>{\raggedright\arraybackslash}p{1.07in}>{\raggedright\arraybackslash}p{0.74in}>{\raggedright\arraybackslash}p{0.82in}>{\raggedright\arraybackslash}p{0.66in}}
+\caption{Table 9: Fine-tuned model on a CPU-only laptop (Core i3-1125G4, 23.7 GB).}\\
+\hline\rowcolor{gray!20} \textbf{Setting} & \textbf{Cold start (s)} & \textbf{Warm p50 (s)} & \textbf{Decode (tokens/s)} & \textbf{Prompt (tokens)} \\ \hline
+\endfirsthead
+\hline\rowcolor{gray!20} \textbf{Setting} & \textbf{Cold start (s)} & \textbf{Warm p50 (s)} & \textbf{Decode (tokens/s)} & \textbf{Prompt (tokens)} \\ \hline
+\endhead
+Text question, from about 250 tokens of text & 34.2 (17.8 loading) & 2.5 & 10.7 & 255 \\ \hline
+Page image at 512 $\times$ 512 & 159.6 (15.1 loading) & 4.6 & 4.9 & 1065 \\ \hline
+\end{longtable}
+\endgroup
+\par\vspace{4pt}
+
+The model file is 6.04 GB on disk and Ollama reported 5.8 GB loaded, entirely in system memory. While it was loaded, the model-runner process held 8.44 GB of private memory. The warm image time is short because the same image was sent again and Ollama reuses its cached prompt, so it understates the cost of a new page. The cold figure of about 160 s is the better guide to reading a new image. The 3B model was not benchmarked on the laptop, so only the fine-tuned model was measured.
+
+
+\section{Security and multi-user tests}
+security\_test.py runs the real web application in a separate sandbox folder with its own user database. Table 10 summarises the 45 checks.
+
+\begingroup\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.15}\setstretch{1.0}
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.25in}>{\raggedright\arraybackslash}p{0.54in}>{\raggedright\arraybackslash}p{0.54in}>{\raggedright\arraybackslash}p{3.04in}}
+\caption{Table 10: Security test results (44 of 45 passed).}\\
+\hline\rowcolor{gray!20} \textbf{Group} & \textbf{Checks} & \textbf{Passed} & \textbf{Notes} \\ \hline
+\endfirsthead
+\hline\rowcolor{gray!20} \textbf{Group} & \textbf{Checks} & \textbf{Passed} & \textbf{Notes} \\ \hline
+\endhead
+Access control & 5 & 5 & All 11 private routes refuse an anonymous request; security headers set; API docs disabled \\ \hline
+Sign-in and lock-out & 7 & 6 & Malformed login body returns HTTP 500 instead of a 4xx \\ \hline
+Session tokens & 9 & 9 & Tampered, forged, expired and deleted-user tokens rejected \\ \hline
+Cross-user isolation & 10 & 10 & Another user cannot list, read, query or delete a document; chats are per user \\ \hline
+Input handling & 7 & 7 & Path traversal never returns the user database; corrupt and empty uploads refused \\ \hline
+Stored credentials & 5 & 5 & No plaintext passwords; unique salts; 240,000 PBKDF2 rounds \\ \hline
+Concurrency & 2 & 2 & 10 simultaneous users never saw each other's data; 160 parallel requests all succeeded \\ \hline
+\end{longtable}
+\endgroup
+\par\vspace{4pt}
+
+The malformed-login test is the one failure: a malformed request returns HTTP 500 rather than a client error. This is an unhandled-input error, not evidence of an authentication bypass, but it should be corrected before production use. Two further behaviours are observations rather than passing security properties. Lock-out counts failed passwords per network address, so a user can lock out other users behind the same shared address for 60 seconds. Logout clears the cookie but does not revoke the stateless token; a copied cookie remains usable until its 12-hour expiry.
+
+
+\section{Retrieval on noisy text}
+To approximate scanned pages, character errors were added to the extracted text before indexing (test T7). The errors are substitutions only, using confusable pairs such as l/1, O/0, a/o and m/n and random letters, so the chunk boundaries stay the same and the gold chunks can be taken from the clean text. The questions are not changed. Searches are inside one document, with 600 questions over the same 20 articles.
+
+\begingroup\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.15}\setstretch{1.0}
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.06in}>{\raggedright\arraybackslash}p{0.65in}>{\raggedright\arraybackslash}p{0.65in}>{\raggedright\arraybackslash}p{0.70in}>{\raggedright\arraybackslash}p{0.65in}>{\raggedright\arraybackslash}p{0.65in}>{\raggedright\arraybackslash}p{0.70in}}
+\caption{Table 11: Retrieval as the text gets noisier (inside one document).}\\
+\hline\rowcolor{gray!20} \textbf{Character error rate} & \textbf{Dense R@1} & \textbf{BM25 R@1} & \textbf{Hybrid R@1} & \textbf{Dense R@5} & \textbf{BM25 R@5} & \textbf{Hybrid R@5} \\ \hline
+\endfirsthead
+\hline\rowcolor{gray!20} \textbf{Character error rate} & \textbf{Dense R@1} & \textbf{BM25 R@1} & \textbf{Hybrid R@1} & \textbf{Dense R@5} & \textbf{BM25 R@5} & \textbf{Hybrid R@5} \\ \hline
+\endhead
+0 \% & 0.643 & 0.807 & 0.742 & 0.908 & 0.943 & 0.953 \\ \hline
+2 \% & 0.588 & 0.767 & 0.692 & 0.883 & 0.933 & 0.938 \\ \hline
+5 \% & 0.563 & 0.730 & 0.682 & 0.882 & 0.900 & 0.930 \\ \hline
+10 \% & 0.470 & 0.645 & 0.603 & 0.817 & 0.872 & 0.873 \\ \hline
+\end{longtable}
+\endgroup
+\par\vspace{4pt}
+
+Every method loses accuracy as errors increase, and dense retrieval loses the most at rank 1 (0.643 to 0.470). BM25 stays ahead of dense retrieval at every error rate, and hybrid keeps the best recall at rank 5 up to 5 \% errors. This is a synthetic stand-in: it does not reproduce the layout damage, dropped words or merged lines of real scans, so retrieval on genuinely scanned documents is still untested.
+
+
+\section{Abstention against the confidence threshold}
+The fine-tuned model refuses unanswerable questions far less often than the base model (Table 5). Because the text-QA logs record a confidence for every answer, the effect of a refusal threshold t can be computed without running a model (test T5). An answer is withheld when the model says the answer is not in the source or its confidence is below t. The threshold is chosen on a calibration fold of 30 \% of the questions and reported on the other 70 \%.
+
+\begingroup\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.15}\setstretch{1.0}
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.56in}>{\raggedright\arraybackslash}p{0.41in}>{\raggedright\arraybackslash}p{1.15in}>{\raggedright\arraybackslash}p{1.24in}>{\raggedright\arraybackslash}p{0.91in}}
+\caption{Table 12: Effect of a refusal threshold on the test fold (offline analysis of the logs).}\\
+\hline\rowcolor{gray!20} \textbf{Model} & \textbf{t} & \textbf{Unanswerable refused} & \textbf{Answerable wrongly refused} & \textbf{Overall accuracy} \\ \hline
+\endfirsthead
+\hline\rowcolor{gray!20} \textbf{Model} & \textbf{t} & \textbf{Unanswerable refused} & \textbf{Answerable wrongly refused} & \textbf{Overall accuracy} \\ \hline
+\endhead
+Fine-tuned, as logged & 0 & 17.9 \% & 0.7 \% & 61.3 \% \\ \hline
+Fine-tuned, tuned & 0.70 & 50.7 \% & 16.6 \% & 65.6 \% \\ \hline
+Base 7B, as logged & 0 & 49.3 \% & 6.2 \% & 66.5 \% \\ \hline
+Base 7B, tuned & 0.70 & 64.2 \% & 15.9 \% & 69.3 \% \\ \hline
+\end{longtable}
+\endgroup
+\par\vspace{4pt}
+
+Raising t to 0.70 lifts the fine-tuned model's correct refusals from 17.9 \% to 50.7 \% and its overall accuracy by 4.3 points, but it also withholds 16.6 \% of answerable questions. The gain is a trade, not a fix: the fine-tuned model still does not match the base model's native refusal behaviour. This analysis reuses logged answers and does not re-run the pipeline, so the retry step would behave differently if the threshold were changed in the product.
+
+
+\section{Ablation of the verifier and retry}
+This exploratory ablation tested verifier and retry behavior on the laptop CPU with 100 text-QA questions (50 answerable, 50 unanswerable; test T4). The full pipeline was compared with two versions: one that still checks answers but never tries another plan step (no retry), and one that accepts the first attempt unchecked (no verifier). Retry can only change an answer on a question where a retry happened, so only those 31 questions, plus 3 controls, were run again. The router was not ablated here, because this benchmark sets every question to the lookup type; it is tested separately in the next section.
+
+\begingroup\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.15}\setstretch{1.0}
+\begin{longtable}{>{\raggedright\arraybackslash}p{3.10in}>{\raggedright\arraybackslash}p{1.19in}>{\raggedright\arraybackslash}p{1.19in}}
+\caption{Table 13: Full pipeline against no retry (100 questions, CPU).}\\
+\hline\rowcolor{gray!20} \textbf{Measure} & \textbf{Full pipeline} & \textbf{No retry} \\ \hline
+\endfirsthead
+\hline\rowcolor{gray!20} \textbf{Measure} & \textbf{Full pipeline} & \textbf{No retry} \\ \hline
+\endhead
+Exact match (answerable, n = 50) & 62.0 \% & 60.0 \% \\ \hline
+Token F1 (answerable) & 72.2 \% & 70.2 \% \\ \hline
+Correct refusal (unanswerable, n = 50) & 20.0 \% & 24.0 \% \\ \hline
+Overall accuracy (right answer or right refusal) & 46.0 \% & 47.0 \% \\ \hline
+\end{longtable}
+\endgroup
+\par\vspace{4pt}
+
+Of the 31 questions that were retried (7 answerable, 24 unanswerable), retry turned a wrong result into a right one for 1, a right result into a wrong one for 2, and changed nothing for 28. The overall accuracy difference (46\% versus 47\%) is too small to interpret from this sample; no confidence interval or pre-specified significance test was used. The no-verifier comparison covers only the 34-question re-run subset: it gave the same answer as the no-retry version on 32 questions and made no retries. Because this verifier changes an answer only by triggering a retry, switching it off has the same effect on accuracy as switching retry off in this workflow. The two differing outputs also show generation variability. These small CPU results are exploratory, not conclusive evidence for or against a verifier effect.
+
+Cost was measured inside the full run, because separate runs are not comparable: Ollama reuses cached prompts, and the later runs were several times faster for that reason. In the full run a first attempt took a median of 34 s and each extra attempt a median of 46 s, and retries accounted for 31 \% of all reasoning time. Answers marked as verified were right 45.9 \% of the time and unverified ones 46.2 \%, so on this subset the verified flag did not separate good answers from bad ones. In the larger GPU run the accepted-answer precision was 63.7 \% against 57.8 \% for all shown answers, a small gain. These results do not show that retry or the verifier improves accuracy. The sample is small, and its question mix (half unanswerable) differs from the GPU run, so it is not comparable with Table 5.
+
+
+\section{Ablation of the router}
+This exploratory router ablation used 16 requests per setting across 8 documents: one summary and one key-points request for each document. Lookup questions cannot show what the router does, so with the router off every request was treated as a lookup. Success was fixed before the runs as an answer of at least 40 words that contains at least 3 of the document's 8 most frequent content words. This is a crude proxy for a real summary, not a human quality score.
+
+\begingroup\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.15}\setstretch{1.0}
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.31in}>{\raggedright\arraybackslash}p{0.66in}>{\raggedright\arraybackslash}p{0.74in}>{\raggedright\arraybackslash}p{0.74in}>{\raggedright\arraybackslash}p{0.98in}>{\raggedright\arraybackslash}p{0.74in}}
+\caption{Table 14: Router on and off for summary and key-point requests (CPU).}\\
+\hline\rowcolor{gray!20} \textbf{Setting} & \textbf{Requests} & \textbf{Success} & \textbf{Mean words} & \textbf{Key terms found (of 8)} & \textbf{Mean time (s)} \\ \hline
+\endfirsthead
+\hline\rowcolor{gray!20} \textbf{Setting} & \textbf{Requests} & \textbf{Success} & \textbf{Mean words} & \textbf{Key terms found (of 8)} & \textbf{Mean time (s)} \\ \hline
+\endhead
+Router on (as shipped) & 16 & 16 of 16 & 244 & 6.2 & 199 \\ \hline
+Router off & 16 & 6 of 16 & 57 & 1.8 & 83 \\ \hline
+\end{longtable}
+\endgroup
+\par\vspace{4pt}
+
+With the router off, the key-point request succeeded on 2 of 8 documents and the summary request on 4 of 8; one reply was the message that the source does not contain the information. With the router on, all 16 met the proxy criterion, at about 2.4 times the time because the writer model composes a full reply. This is preliminary evidence that routing changes the response form for non-lookup requests, not a conclusive summary-quality result. The set is small, the criterion is a proxy, and time comparisons across separate runs carry the caching caveat above.
+
+
+\chapter{Merits and Conclusion}
+\section{Merits}
+Each merit below is tied to a measurement in Chapter 6.
+\begin{itemize}
+  \item \textbf{Observed local operation: }no external connection was recorded from the application or model runner in the sampled workloads; one update-check connection came from the Ollama tray. This is not a guarantee of offline operation, and network-disabled execution was not tested (Table 8).
+  \item \textbf{Locally evaluated document reader: }on the common test fold the base, adapted and 32B readers scored macro means of 0.807, 0.820 and 0.830, respectively. The paired interval for adapted minus base includes zero; the 32B setup is non-equivalent in image budget and GPU count (Table 4).
+  \item \textbf{Low-rank adaptation: }the saved training metadata records 47.6 million trainable parameters out of 8.34 billion (0.57 per cent), but does not establish the evaluated checkpoint's complete training schedule or seed. No accuracy gain over the base model was established.
+  \item \textbf{Auditable answers: }every answer cites its source pages, low-confidence answers are flagged, and the trace lists each step. Answers containing content that is not in the document were 1.8 per cent of the text-QA answers (Table 5).
+  \item \textbf{Exploratory routing result: }16 of 16 router-on requests met a simple length-and-keyword proxy, against 6 of 16 with the router off; this is not a human-rated summary-quality result (Table 14).
+  \item \textbf{Predictable cost on modest hardware: }there are no API calls. On a laptop with no GPU a text question took 2.5 seconds once the model was loaded, and the first read of a new page image took about 160 seconds (Table 9).
+  \item \textbf{Per-user isolation: }cross-user document and chat checks passed, but the test suite had one failure: malformed login input returned HTTP 500. Shared-address lock-out and non-revoked tokens after logout also remain limitations (Table 10).
+\end{itemize}
+\section{Conclusion}
+cubic.ai combines local document ingestion, text retrieval, a vision-language reader, answer checks and page citations. On the common 368-question test fold, the adapted 7B reader scored 0.820 macro against 0.807 for the base model, but the paired 95\% interval for the difference includes zero, so this experiment does not establish a fine-tuning benefit. The 32B reference scored 0.830 but used a higher default image-pixel limit and two Tesla T4 GPUs; it is not a controlled model-size comparison. Retrieval experiments rank evidence chunks only and do not establish which retriever yields better end-to-end answers. Network monitoring recorded no external connection for the application and model runner in the observed windows, while the desktop tray made one updater connection; this is not a guarantee of offline execution, and network-disabled testing was not performed.
+
+Limitations include the unresolved training-checkpoint provenance and missing seed, a security test failure in which malformed login input returned HTTP 500, the shared-address lock-out and non-revoked-token observations, exploratory small-sample router/verifier/retry ablations, clean-text-only retrieval evaluation, and tests on one laptop with T4 hardware. Future work should resolve the adapter's training manifest, fix and retest malformed-login handling, run end-to-end retrieval comparisons, and perform a network-disabled test before making stronger privacy claims.
+
+
+\renewcommand{\bibname}{References}
+\clearpage
+\addcontentsline{toc}{chapter}{References}
+\begin{thebibliography}{99}
+\bibitem{r1} A. Nikolakopoulos, A. Litke, A. Psychas, E. Veroni and T. Varvarigou, ``Exploring the potential of offline LLMs in data science: A study on code generation for data analysis,'' IEEE Access, 2025, doi: 10.1109/ACCESS.2025.3556973.
+\bibitem{r2} N. Alshahwan, M. Harman, I. Harper, A. Marginean, S. Sengupta and E. Wang, ``Assured LLM-based software engineering,'' in Proc. 2nd Int. Workshop on Interpretability, Robustness, and Benchmarking in Neural Software Engineering (InteNSE), ACM, 2024; arXiv:2402.04380.
+\bibitem{r3} C. Zhou et al., ``HGMEM: Hypergraph-based working memory to improve multi-step RAG for long-context complex relational modeling,'' arXiv:2512.23959, 2025.
+\bibitem{r4} C. Zhu et al., ``A-RAG: Scaling agentic retrieval-augmented generation via hierarchical retrieval interfaces,'' arXiv:2602.03442, 2026.
+\bibitem{r5} D. Bermuth, A. Poeppel and W. Reif, ``Jaco: An offline running privacy-aware voice assistant,'' in Proc. ACM/IEEE Int. Conf. Human-Robot Interaction (HRI), 2022, pp. 618--622, doi: 10.1109/HRI53351.2022.9889574.
+\bibitem{r6} S. Johansson and T. Riihonen, ``On the military applications of large language models,'' in Proc. Int. Conf. Military Communications and Information Systems (ICMCIS), NATO STO, 2025; arXiv:2511.10093.
+\bibitem{r7} S. Bai et al., ``Qwen2.5-VL technical report,'' arXiv:2502.13923, 2025.
+\bibitem{r8} T. Dettmers, A. Pagnoni, A. Holtzman and L. Zettlemoyer, ``QLoRA: Efficient finetuning of quantized LLMs,'' in Advances in Neural Information Processing Systems, vol. 36, 2023, pp. 10088--10115.
+\bibitem{r9} E. J. Hu et al., ``LoRA: Low-rank adaptation of large language models,'' in Int. Conf. Learning Representations, 2022.
+\bibitem{r10} P. Lewis et al., ``Retrieval-augmented generation for knowledge-intensive NLP tasks,'' in Advances in Neural Information Processing Systems, 2020.
+\bibitem{r11} N. Reimers and I. Gurevych, ``Sentence-BERT: Sentence embeddings using Siamese BERT-networks,'' in Proc. EMNLP-IJCNLP, 2019.
+\bibitem{r12} S. Robertson and H. Zaragoza, ``The probabilistic relevance framework: BM25 and beyond,'' Foundations and Trends in Information Retrieval, vol. 3, no. 4, 2009.
+\bibitem{r13} G. V. Cormack, C. L. A. Clarke and S. Buettcher, ``Reciprocal rank fusion outperforms Condorcet and individual rank learning methods,'' in Proc. ACM SIGIR, 2009.
+\bibitem{r14} A. Radford et al., ``Robust speech recognition via large-scale weak supervision,'' arXiv:2212.04356, 2022.
+\bibitem{r15} M. Mathew, D. Karatzas and C. V. Jawahar, ``DocVQA: A dataset for VQA on document images,'' in Proc. IEEE WACV, 2021.
+\bibitem{r16} M. Mathew, V. Bagal, R. Tito, D. Karatzas, E. Valveny and C. V. Jawahar, ``InfographicVQA,'' in Proc. IEEE WACV, 2022, pp. 2582--2591, doi: 10.1109/WACV51458.2022.00264.
+\bibitem{r17} A. Masry, D. X. Long, J. Q. Tan, S. Joty and E. Hoque, ``ChartQA: A benchmark for question answering about charts with visual and logical reasoning,'' in Findings of ACL, 2022, pp. 2263--2279, doi: 10.18653/v1/2022.findings-acl.177.
+\bibitem{r18} A. F. Biten et al., ``Scene Text Visual Question Answering,'' in Proc. IEEE ICCV, 2019, pp. 4290--4300, doi: 10.1109/ICCV.2019.00439.
+\bibitem{r19} P. Rajpurkar, R. Jia and P. Liang, ``Know what you don't know: Unanswerable questions for SQuAD,'' in Proc. ACL, 2018.
+\bibitem{r20} V. Panayotov, G. Chen, D. Povey and S. Khudanpur, ``LibriSpeech: An ASR corpus based on public domain audio books,'' in Proc. IEEE ICASSP, 2015, pp. 5206--5210, doi: 10.1109/ICASSP.2015.7178964.
+\bibitem{r21} G. Kim et al., ``OCR-free Document Understanding Transformer,'' in Proc. European Conf. Computer Vision (ECCV), 2022; arXiv:2111.15664.
+\bibitem{r22} M. Faysse et al., ``ColPali: Efficient Document Retrieval with Vision Language Models,'' arXiv:2407.01449, 2024; presented at ICLR 2025.
+\bibitem{r23} A. Asai et al., ``Self-RAG: Learning to retrieve, generate, and critique through self-reflection,'' arXiv:2310.11511, 2023; presented at ICLR 2024.
+\bibitem{r24} J. Lin et al., ``AWQ: Activation-aware weight quantization for LLM compression and acceleration,'' in Proc. Machine Learning and Systems (MLSys), 2024; arXiv:2306.00978.
+\end{thebibliography}
+\end{document}

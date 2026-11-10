@@ -1,0 +1,6 @@
+# Only needed to build evaluation sets and run the metric tests, not to run the demo.
+-r requirements.txt
+datasets==5.0.1
+pyarrow==25.0.1
+pandas==3.0.6
+streamlit==1.64.0

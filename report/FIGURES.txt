@@ -1,0 +1,21 @@
+PNG files to put in the folder  report\figures\   (exact names, lower case, .png)
+
+SYSTEM DESIGN (Chapter 4)
+  architecture.png        Your "System Design" diagram (the ChatGPT image of inputs -> processing -> outputs)
+  ui_output_design.png    Screenshot of one answer showing the source chips and the model/time line
+  component_diagram.png   Boxes for Router, Retriever, Reasoner, Verifier, Summarizer, Vault, Auth, Session memory
+  pipeline_flow.png       Flow: question -> router -> retriever -> reasoner -> verifier -> (retry) -> summarizer -> answer
+
+RESULTS (Chapter 7)
+  result_quality.png      Bar chart of ChartQA / DocVQA / InfoVQA scores, base 7B vs fine-tuned
+                          (values: base 0.848 / 0.931 / 0.775, fine-tuned 0.855 / 0.922 / 0.683)
+
+SCREENSHOTS (section 7.2), taken from the running app
+  ui_login.png            Sign-in screen
+  ui_upload.png           A document being uploaded / indexed
+  ui_answer.png           A normal answer with source chips
+  ui_summary.png          A summary ending with "You could also ask" and the closing offer
+  ui_code_formula.png     A formula block and a code block with the Copy buttons
+  ui_architecture.png     An architecture sketch answer for an uploaded diagram
+
+If a picture is not ready, the report still compiles and shows a grey box with the file name.

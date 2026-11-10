@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sovereign Agentic RAG | Obsidian Project Graph</title>
+<style>
+:root{--bg:#111315;--side:#191c1f;--panel:#202428;--card:#252a2f;--line:#353c42;--text:#e8e6df;--muted:#a5adb0;--faint:#687178;--orange:#dc925b;--blue:#82b1c9;--green:#91c49a}*{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg);color:var(--text);font:13px/1.5 Segoe UI,sans-serif;overflow:hidden}.app{height:100%;display:grid;grid-template-columns:240px minmax(480px,1fr) 310px;grid-template-rows:54px 1fr}.top{grid-column:1/-1;background:#151719;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 18px}.brand{display:flex;gap:10px;align-items:center;font-weight:650}.logo{display:grid;place-items:center;width:27px;height:27px;border:1px solid var(--orange);border-radius:6px;color:var(--orange);font-weight:700}.pill,.button{background:var(--panel);border:1px solid var(--line);border-radius:6px;color:var(--muted);padding:6px 10px}.button{cursor:pointer}.sidebar,.right{background:var(--side);overflow:auto}.sidebar{border-right:1px solid var(--line);padding:18px 12px}.right{border-left:1px solid var(--line);padding:16px}.label{font-size:10px;letter-spacing:1.5px;color:var(--faint);font-weight:700;margin:4px 8px 10px}.search{width:100%;padding:9px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--text);outline:0;margin-bottom:15px}.folder{color:var(--muted);padding:7px 8px}.file{padding:8px 10px;border-radius:5px;color:var(--muted);cursor:pointer}.file:hover,.file.active{background:var(--card);color:var(--text);box-shadow:inset 2px 0 var(--orange)}.file span{color:var(--orange);margin-right:7px}.main{overflow:auto}.head{padding:27px 42px 17px;border-bottom:1px solid var(--line)}.crumb{font-size:11px;color:var(--faint);margin-bottom:8px}.title{font:500 28px Georgia,serif;margin:0}.sub{color:var(--muted);margin-top:5px}.note{max-width:900px;padding:26px 42px 60px}.note h2{font:500 19px Georgia,serif;color:#f0bd91;margin:26px 0 9px}.note p{color:#c7ccca;max-width:800px}..callout{border-left:3px solid var(--orange);background:#dc925b12;color:#d5d8d4;padding:12px 14px;margin-bottom:20px}.tag{display:inline-block;background:var(--orange);color:#191512;border-radius:3px;padding:2px 7px;margin:2px 4px 2px 0;font-size:11px}.tag.blue{background:var(--blue)}.tag.green{background:var(--green)}.graph{height:390px;background:#15181b;border:1px solid var(--line);border-radius:8px;overflow:hidden}.graph svg{width:100%;height:100%}.edge{stroke:#5d6970;stroke-width:1.5}.edge.dashed{stroke-dasharray:5 4}.node{fill:var(--card);stroke:#647078;stroke-width:1.2}.node.core{fill:#4b3325;stroke:var(--orange);stroke-width:2}.node.qdrant{fill:#263c42;stroke:var(--blue)}.node.ollama{fill:#303c2f;stroke:var(--green)}.txt{fill:#e3e4df;font-size:12px;text-anchor:middle}.small{fill:#889196;font-size:10px;text-anchor:middle}.edge-txt{fill:#899298;font-size:10px;text-anchor:middle}.card{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:13px;margin-bottom:14px}.card h3{font-size:10px;letter-spacing:1.4px;color:var(--faint);margin:0 0 10px}.row{display:flex;justify-content:space-between;gap:10px;margin:8px 0;color:var(--muted)}.row b{color:var(--text);font-weight:500;text-align:right}.link{display:block;color:var(--blue);padding:6px 0}.trace{font:11px/1.6 Consolas,monospace;color:#b7bfbd}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:6px}@media(max-width:1050px){.app{grid-template-columns:205px minmax(420px,1fr)}.right{display:none}}@media(max-width:680px){.app{display:block;overflow:auto}.top{position:sticky;top:0;z-index:2}.sidebar{display:none}.head,.note{padding-left:20px;padding-right:20px}}
+ .graph{box-shadow:inset 0 0 70px #0009,0 16px 35px #0005;position:relative}.graph::after{content:'LIVE SYSTEM MAP  ·  drag to orbit  ·  scroll to zoom';position:absolute;left:16px;bottom:12px;color:#7f8b91;font:10px Consolas,monospace;letter-spacing:.4px;pointer-events:none}.dot{box-shadow:0 0 0 0 #91c49a;animation:liveDot 1.8s infinite}@keyframes liveDot{0%,100%{box-shadow:0 0 0 0 #91c49a55}50%{box-shadow:0 0 0 7px transparent}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="top"><div class="brand"><div class="logo">S</div><span>Sovereign Agentic RAG</span><span class="pill">Obsidian Project Graph</span></div><div><span class="dot"></span>Local architecture</div></header>
+<aside class="sidebar"><div class="label">PROJECT VAULT</div><input class="search" id="search" placeholder="Search project notes"><div class="folder">▾ Architecture</div><div class="file active"><span>◈</span>System Overview.md</div><div class="file"><span>◈</span>Agentic Pipeline.md</div><div class="file"><span>◈</span>Document Isolation.md</div><div class="file"><span>◈</span>Evidence Verification.md</div><div class="folder">▾ Services</div><div class="file"><span>⚙</span>FastAPI Backend</div><div class="file"><span>⚙</span>Embedded Qdrant</div><div class="file"><span>⚙</span>Ollama Models</div><div class="folder">▾ Interfaces</div><div class="file"><span>◇</span>Quietly Frontend</div><div class="file"><span>◇</span>Obsidian Project View</div></aside>
+<main class="main"><div class="head"><div class="crumb">Architecture / System Overview.md</div><h1 class="title">Sovereign Multimodal Agentic RAG</h1><div class="sub">A local document and audio reasoning system represented as a connected project vault</div></div><article class="note"><div class="callout">This is a separate Obsidian-style presentation view of the project architecture. The production Quietly environment remains unchanged.</div><h2>Purpose</h2><p>The system ingests PDFs, images, and audio locally, stores structured evidence in embedded Qdrant, and answers document questions through a LangGraph agentic pipeline with grounded verification.</p><span class="tag">LangGraph</span><span class="tag blue">Qdrant</span><span class="tag green">Ollama</span><span class="tag">Multimodal</span><h2>Project Graph</h2><div class="graph"><svg viewBox="0 0 900 390" aria-label="Sovereign Agentic RAG project architecture"><line class="edge" x1="125" y1="92" x2="300" y2="190"/><line class="edge" x1="125" y1="295" x2="300" y2="210"/><line class="edge" x1="390" y1="200" x2="555" y2="200"/><line class="edge" x1="645" y1="200" x2="790" y2="120"/><line class="edge dashed" x1="645" y1="220" x2="790" y2="290"/><line class="edge" x1="790" y1="145" x2="790" y2="265"/><text class="edge-txt" x="210" y="135">ingest</text><text class="edge-txt" x="210" y="270">index</text><text class="edge-txt" x="472" y="190">retrieve evidence</text><text class="edge-txt" x="720" y="150">reason</text><text class="edge-txt" x="720" y="278">verify / retry</text><rect class="node" x="45" y="55" width="160" height="70" rx="9"/><text class="txt" x="125" y="83">Quietly UI</text><text class="small" x="125" y="101">questions + uploads</text><rect class="node" x="45" y="260" width="160" height="70" rx="9"/><text class="txt" x="125" y="288">PDF / Audio</text><text class="small" x="125" y="306">structured content</text><rect class="node core" x="300" y="155" width="180" height="90" rx="10"/><text class="txt" x="390" y="186">LangGraph</text><text class="small" x="390" y="205">Router → Retriever</text><text class="small" x="390" y="222">Verifier → Summarizer</text><rect class="node qdrant" x="555" y="155" width="180" height="90" rx="10"/><text class="txt" x="645" y="190">Embedded Qdrant</text><text class="small" x="645" y="210">document-scoped chunks</text><text class="small" x="645" y="226">metadata + evidence</text><rect class="node ollama" x="735" y="75" width="165" height="70" rx="9"/><text class="txt" x="817" y="103">Sovereign Qwen</text><text class="small" x="817" y="121">reasoning draft</text><rect class="node ollama" x="735" y="265" width="165" height="70" rx="9"/><text class="txt" x="817" y="293">Qwen VL 3B</text><text class="small" x="817" y="311">final response</text></svg></div><h2>Control Flow</h2><p><b>Router</b> classifies modality and query type. <b>Retriever</b> filters evidence to the active document. <b>Sovereign Qwen</b> creates a grounded reasoning draft. <b>Verifier</b> checks support and retries when needed. <b>Qwen VL 3B</b> turns the verified draft into the final response.</p></article></main>
+<aside class="right"><div class="card"><h3>PROJECT STATUS</h3><div class="row"><span>Runtime</span><b>Fully local</b></div><div class="row"><span>Orchestration</span><b>LangGraph</b></div><div class="row"><span>Vector store</span><b>Embedded Qdrant</b></div><div class="row"><span>Reasoner</span><b>sovereign-qwen</b></div><div class="row"><span>Response model</span><b>qwen2.5vl:3b</b></div></div><div class="card"><h3>LINKED NOTES</h3><span class="link">[[Agentic Pipeline]]</span><span class="link">[[Document Isolation]]</span><span class="link">[[Evidence Verification]]</span><span class="link">[[Ollama Model Roles]]</span></div><div class="card"><h3>TRACE</h3><div class="trace">Router → document<br>Retriever → filtered chunks<br>Reasoner → grounded draft<br>Verifier → support check<br>Response → concise answer</div></div><div class="card"><h3>SEPARATION</h3><div style="color:var(--muted)">Presentation-only project view. No changes to the Quietly interface or production architecture.</div></div></aside>
+</div>
+<script>document.getElementById('search').oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('.file').forEach(x=>x.style.display=x.textContent.toLowerCase().includes(q)?'block':'none')};</script>
+<script>
+const threeScript=document.createElement('script');
+threeScript.src='https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.min.js';
+threeScript.onload=()=>{
+	const graph=document.querySelector('.graph');
+	if(!graph)return;
+	graph.innerHTML='';
+	graph.style.height='470px';
+	graph.style.position='relative';
+	graph.style.cursor='grab';
+	const canvas=document.createElement('canvas');
+	canvas.style.width='100%';canvas.style.height='100%';canvas.style.display='block';
+	graph.appendChild(canvas);
+	const hint=document.createElement('div');
+	hint.textContent='Drag to orbit · Scroll to zoom';
+	hint.style='position:absolute;right:14px;bottom:12px;color:#899298;font:11px Segoe UI,sans-serif;pointer-events:none';
+	graph.appendChild(hint);
+	const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+	renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+	renderer.setClearColor(0x15181b,1);
+	const scene=new THREE.Scene();
+	const camera=new THREE.PerspectiveCamera(42,1,.1,1000);
+	camera.position.set(0,8,24);
+	const group=new THREE.Group();scene.add(group);
+	const nodes=[
+		['Quietly UI',-8,4,2,0xd78b55],['PDF / Audio',-8,-4,-1,0x82b1c9],
+		['LangGraph',-2,0,0,0xd78b55],['Qdrant',3,0,0,0x82b1c9],
+		['Sovereign Qwen',8,4,2,0x91c49a],['Qwen VL 3B',8,-4,-1,0x91c49a],
+		['Verifier',3,-5,2,0xd78b55],['Document Filter',3,5,-2,0x82b1c9]
+	];
+	const links=[[0,2],[1,2],[2,3],[3,4],[3,7],[4,6],[6,5],[5,2]];
+	const nodeMeshes=[];
+	function labelTexture(text,color){
+		const c=document.createElement('canvas'),ctx=c.getContext('2d');c.width=420;c.height=90;
+		ctx.font='600 28px Segoe UI';ctx.textAlign='center';ctx.fillStyle='#'+color.toString(16).padStart(6,'0');ctx.fillText(text,210,42);
+		const texture=new THREE.CanvasTexture(c),material=new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false});
+		const sprite=new THREE.Sprite(material);sprite.scale.set(3.8,.82,1);return sprite;
+	}
+	nodes.forEach(([name,x,y,z,color])=>{
+		const mesh=new THREE.Mesh(new THREE.SphereGeometry(.7,32,24),new THREE.MeshStandardMaterial({color,roughness:.3,metalness:.25,emissive:color,emissiveIntensity:.08}));
+		mesh.position.set(x,y,z);group.add(mesh);nodeMeshes.push(mesh);
+		const label=labelTexture(name,color);label.position.set(x,y-1.15,z);group.add(label);
+	});
+	links.forEach(([a,b])=>{
+		const points=[nodeMeshes[a].position,nodeMeshes[b].position];
+		const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:0x667179,transparent:true,opacity:.72}));group.add(line);
+	});
+	const grid=new THREE.GridHelper(25,25,0x293137,0x20272b);grid.rotation.x=Math.PI/2;grid.position.z=-3;grid.material.transparent=true;grid.material.opacity=.35;group.add(grid);
+	scene.add(new THREE.AmbientLight(0xffffff,.7));const light=new THREE.PointLight(0xd78b55,18,40);light.position.set(2,8,10);scene.add(light);
+	let dragging=false,lastX=0,lastY=0,rotX=0,rotY=0,zoom=24;
+	graph.onpointerdown=e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;graph.style.cursor='grabbing'};
+	window.addEventListener('pointerup',()=>{dragging=false;graph.style.cursor='grab'});
+	graph.onpointermove=e=>{if(!dragging)return;rotY+=(e.clientX-lastX)*.006;rotX+=(e.clientY-lastY)*.006;rotX=Math.max(-.9,Math.min(.9,rotX));lastX=e.clientX;lastY=e.clientY};
+	graph.onwheel=e=>{e.preventDefault();zoom=Math.max(14,Math.min(34,zoom+e.deltaY*.025))};
+	function resize(){const r=graph.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()};
+	function animate(){requestAnimationFrame(animate);group.rotation.y=rotY;group.rotation.x=rotX;camera.position.z+=(zoom-camera.position.z)*.08;camera.lookAt(0,0,0);renderer.render(scene,camera)}
+	window.addEventListener('resize',resize);resize();animate();
+};
+threeScript.onerror=()=>{const graph=document.querySelector('.graph');if(!graph)return;graph.innerHTML='';const canvas=document.createElement('canvas');canvas.style='width:100%;height:100%;display:block';graph.appendChild(canvas);const ctx=canvas.getContext('2d'),nodes=[['Quietly UI',-8,4,2],['PDF / Audio',-8,-4,-1],['LangGraph',-2,0,0],['Qdrant',3,0,0],['Sovereign Qwen',8,4,2],['Qwen VL 3B',8,-4,-1],['Verifier',3,-5,2],['Document Filter',3,5,-2]],links=[[0,2],[1,2],[2,3],[3,4],[3,7],[4,6],[6,5],[5,2]],colors=['#dc925b','#82b1c9','#dc925b','#82b1c9','#91c49a','#91c49a','#dc925b','#82b1c9'];let yaw=0,pitch=0,zoom=1,drag=false,lx=0,ly=0;function resize(){canvas.width=canvas.clientWidth*devicePixelRatio;canvas.height=canvas.clientHeight*devicePixelRatio;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0)}function project(p){let [x,y,z]=p,cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);let x1=x*cy-z*sy,z1=x*sy+z*cy,y1=y*cp-z1*sp,z2=y*sp+z1*cp;let scale=22*zoom/(z2+25);return [canvas.clientWidth/2+x1*scale,canvas.clientHeight/2-y1*scale,scale]}function draw(){resize();ctx.clearRect(0,0,canvas.clientWidth,canvas.clientHeight);let pts=nodes.map(n=>project(n.slice(1)));links.forEach(([a,b])=>{ctx.beginPath();ctx.moveTo(pts[a][0],pts[a][1]);ctx.lineTo(pts[b][0],pts[b][1]);ctx.strokeStyle='#65727a';ctx.globalAlpha=.75;ctx.stroke()});ctx.globalAlpha=1;pts.map((p,i)=>({p,i})).sort((a,b)=>a.p[2]-b.p[2]).forEach(({p,i})=>{let r=Math.max(5,9*p[2]/22);ctx.beginPath();ctx.arc(p[0],p[1],r,0,Math.PI*2);ctx.fillStyle=colors[i];ctx.shadowColor=colors[i];ctx.shadowBlur=16;ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#e8e6df';ctx.font='12px Segoe UI';ctx.textAlign='center';ctx.fillText(nodes[i][0],p[0],p[1]+r+16)});requestAnimationFrame(draw)}graph.onpointerdown=e=>{drag=true;lx=e.clientX;ly=e.clientY};window.addEventListener('pointerup',()=>drag=false);graph.onpointermove=e=>{if(!drag)return;yaw+=(e.clientX-lx)*.008;pitch=Math.max(-1,Math.min(1,pitch+(e.clientY-ly)*.006));lx=e.clientX;ly=e.clientY};graph.onwheel=e=>{e.preventDefault();zoom=Math.max(.65,Math.min(1.5,zoom-e.deltaY*.0008))};draw()};
+document.head.appendChild(threeScript);
+</script>
+<script>
+new MutationObserver(()=>{const canvas=document.querySelector('.graph canvas');if(canvas){canvas.style.transform='scale(2.35)';canvas.style.transformOrigin='center center'}}).observe(document.querySelector('.graph'),{childList:true});
+</script>
+<script>
+new MutationObserver(()=>{
+	const graph=document.querySelector('.graph');
+	if(!graph||graph.querySelector('.project-overlay'))return;
+	const overlay=document.createElement('canvas');overlay.className='project-overlay';overlay.style='position:absolute;inset:0;width:100%;height:100%;z-index:3;background:#15181b';graph.appendChild(overlay);
+	const ctx=overlay.getContext('2d'),nodes=[['Quietly UI',-8,4,2,'#dc925b'],['PDF / Audio',-8,-4,-1,'#82b1c9'],['LangGraph',-2,0,0,'#dc925b'],['Qdrant',3,0,0,'#82b1c9'],['Sovereign Qwen',8,4,2,'#91c49a'],['Qwen VL 3B',8,-4,-1,'#91c49a'],['Verifier',3,-5,2,'#dc925b'],['Document Filter',3,5,-2,'#82b1c9']],links=[[0,2],[1,2],[2,3],[3,4],[3,7],[4,6],[6,5],[5,2]];let yaw=0,pitch=0,zoom=1,drag=false,lx=0,ly=0;
+	function project(x,y,z){const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),x1=x*cy-z*sy,z1=x*sy+z*cy,y1=y*cp-z1*sp,z2=y*sp+z1*cp,s=420*zoom/(z2+25);return [overlay.clientWidth/2+x1*s,overlay.clientHeight/2-y1*s,s]}
+	function resize(){overlay.width=overlay.clientWidth*devicePixelRatio;overlay.height=overlay.clientHeight*devicePixelRatio;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0)}
+	function draw(){resize();ctx.clearRect(0,0,overlay.clientWidth,overlay.clientHeight);const pts=nodes.map(n=>project(n[1],n[2],n[3]));ctx.lineWidth=1;links.forEach(([a,b])=>{ctx.beginPath();ctx.moveTo(pts[a][0],pts[a][1]);ctx.lineTo(pts[b][0],pts[b][1]);ctx.strokeStyle='#68757d';ctx.globalAlpha=.8;ctx.stroke()});ctx.globalAlpha=1;pts.map((p,i)=>({p,i})).sort((a,b)=>a.p[2]-b.p[2]).forEach(({p,i})=>{const r=Math.max(7,Math.min(18,p[2]*1.3));ctx.beginPath();ctx.arc(p[0],p[1],r,0,Math.PI*2);ctx.fillStyle=nodes[i][4];ctx.shadowColor=nodes[i][4];ctx.shadowBlur=18;ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#edf0ed';ctx.font='12px Segoe UI';ctx.textAlign='center';ctx.fillText(nodes[i][0],p[0],p[1]+r+17)});requestAnimationFrame(draw)}
+	overlay.onpointerdown=e=>{drag=true;lx=e.clientX;ly=e.clientY;overlay.style.cursor='grabbing'};window.addEventListener('pointerup',()=>{drag=false;overlay.style.cursor='grab'});overlay.onpointermove=e=>{if(!drag)return;yaw+=(e.clientX-lx)*.008;pitch=Math.max(-.9,Math.min(.9,pitch+(e.clientY-ly)*.006));lx=e.clientX;ly=e.clientY};overlay.onwheel=e=>{e.preventDefault();zoom=Math.max(.72,Math.min(1.35,zoom-e.deltaY*.0008))};draw();
+}).observe(document.querySelector('.graph'),{childList:true});
+</script>
+<script>
+window.addEventListener('message',event=>{
+	if(event.origin!=='http://127.0.0.1:8000'||event.data?.type!=='quietly-query')return;
+	let live=document.getElementById('liveQuery');
+	if(!live){live=document.createElement('div');live.id='liveQuery';live.style='position:fixed;right:22px;bottom:20px;z-index:10;max-width:360px;background:#202428ee;border:1px solid #dc925b;border-radius:8px;padding:12px 14px;color:#e8e6df;font:12px/1.5 Segoe UI,sans-serif;box-shadow:0 12px 30px #0008';document.body.appendChild(live)}
+	const trace=(event.data.trace||[]).slice(-3).join('<br>');
+	live.innerHTML='<strong style="color:#dc925b">Live Quietly query</strong><br>'+String(event.data.answer||'Processing...').replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))+'<br><span style="color:#91c49a">'+trace+'</span>';
+	document.querySelector('.sub').textContent='Live query received · '+(event.data.model||'reasoner')+' → '+(event.data.responseModel||'response model');
+});
+</script>
+<script>
+new MutationObserver(()=>{
+ const graph=document.querySelector('.graph');
+ if(!graph||graph.querySelector('.graph-fx'))return;
+ const fx=document.createElement('canvas');fx.className='graph-fx';fx.style='position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none';graph.appendChild(fx);
+ const ctx=fx.getContext('2d'),nodes=[[-8,4,2],[-8,-4,-1],[-2,0,0],[3,0,0],[8,4,2],[8,-4,-1],[3,-5,2],[3,5,-2]],links=[[0,2],[1,2],[2,3],[3,4],[3,7],[4,6],[6,5],[5,2]],packets=links.map((link,i)=>({link,t:(i*.13)%1,speed:.0025+(i%3)*.0007})),stars=Array.from({length:38},(_,i)=>({x:(i*83)%100,y:(i*47)%100,r:i%3?1:1.7,a:.2+(i%5)*.08}));let yaw=0,pitch=0,zoom=1;
+ function project(x,y,z){const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),x1=x*cy-z*sy,z1=x*sy+z*cy,y1=y*cp-z1*sp,z2=y*sp+z1*cp,s=420*zoom/(z2+25);return[fx.clientWidth/2+x1*s,fx.clientHeight/2-y1*s,s]}
+ function resize(){fx.width=fx.clientWidth*devicePixelRatio;fx.height=fx.clientHeight*devicePixelRatio;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0)}
+ function draw(){resize();ctx.clearRect(0,0,fx.clientWidth,fx.clientHeight);stars.forEach((s,i)=>{ctx.globalAlpha=s.a*(.65+.35*Math.sin(Date.now()*.001+i));ctx.fillStyle='#b7c6cc';ctx.beginPath();ctx.arc(fx.clientWidth*s.x/100,fx.clientHeight*s.y/100,s.r,0,Math.PI*2);ctx.fill()});ctx.globalAlpha=1;packets.forEach((p,i)=>{p.t=(p.t+p.speed)%1;const a=project(...nodes[p.link[0]]),b=project(...nodes[p.link[1]]),x=a[0]+(b[0]-a[0])*p.t,y=a[1]+(b[1]-a[1])*p.t;ctx.fillStyle=i%2?'#82b1c9':'#dc925b';ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=14;ctx.beginPath();ctx.arc(x,y,3.3,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0});requestAnimationFrame(draw)}
+ const source=document.querySelector('.project-overlay');if(source){source.addEventListener('pointermove',e=>{yaw+=(e.movementX||0)*.0001;pitch+=(e.movementY||0)*.0001})}draw();
+}).observe(document.querySelector('.graph'),{childList:true});
+</script>
+</body>
+</html>

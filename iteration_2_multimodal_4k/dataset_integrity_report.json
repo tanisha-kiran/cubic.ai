@@ -1,0 +1,7 @@
+{
+  "jsonl_checked": "quick_train_600.jsonl",
+  "total": 600,
+  "ok": 600,
+  "missing": [],
+  "corrupt": []
+}

@@ -1,0 +1,2 @@
+FROM ./sovereign-qwen-Q4_K_M.gguf
+FROM ./mmproj-f16.gguf

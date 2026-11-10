@@ -1,0 +1,24 @@
+cubic.ai UI LOCK
+Locked on 2026-10-08; re-locked 2026-10-08 after the typography and richer-interface pass (Bodoni Moda, Inter, IBM Plex Mono; depth, system readout, ambient motion). These files are the FINAL design: the logo intro, the floating cubes,
+the black-and-blue dark theme and the beige-and-blue light theme, built from the cubic.ai logo.
+
+No further UI changes are to be made. The files below are also set read-only.
+
+Check they are untouched:   python verify_ui_lock.py
+To make a deliberate change (the lock exists so that changes are deliberate):
+    attrib -R frontend_quietly.html        (and attrib -R assets\* for the logo files)
+    ... edit ...
+    then regenerate this file's fingerprints and run  attrib +R  again.
+
+Fingerprints (SHA-256):
+45912bc0cec55726369b7a27484c5fd13a718e2afed54487e6b5efaf0110099d  frontend_quietly.html
+13b2a0344f30f5922ba9a439a0113611ba67130354cecc49d6691b0738557067  assets/favicon.png
+1ade22889935c3ebc473645b2d8b3e73bab73012eaf8eba735368065ad50a694  assets/logo-ai.png
+48ca2961f21629205c2ace9f8ae7f8e5592dd25e716828529b94eda71d69b827  assets/logo-cubic.png
+e6239cdea469e034b7e260e3a514beee797f07277ba6ddb850cec5228e8b09ad  assets/logo-mark.png
+fbf16ddadc82cfe94a3e6cabbea5438904498b6ce670e7b4c68c0ed88e1bd28d  assets/logo-original.png
+b737328c13b92784ee78d99e62e3bcc38eeef0f2dba41d107637b3acea46781f  assets/fonts/bodoni-moda-opsz-italic.woff2
+c032219ef636f7b4932f7d1dc91bdab602c970f090770b546bea4effaab3463c  assets/fonts/bodoni-moda-opsz-normal.woff2
+08949f728dc52d528e69b1667d15c89a5686a4ee9a296ff90983985f99c380f7  assets/fonts/ibm-plex-mono-latin-400-normal.woff2
+01d285447409c8a588692162439a038b8cbd7871309ee20267b0d2d91c6e8e22  assets/fonts/ibm-plex-mono-latin-500-normal.woff2
+3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62  assets/fonts/inter-latin-wght-normal.woff2

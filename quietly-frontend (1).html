@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quietly — A Thinking Space</title>
+<style>
+  :root{
+    --bg-main:#f3e6d5; --bg-sidebar:#f8f0e3; --bg-panel:#fffbf5; --card:#fffdf9;
+    --ink:#292019; --ink-soft:#6d6053; --ink-faint:#ab9c87;
+    --accent:#b8562f; --accent-2:#d98a4f; --accent-dark:#221b16;
+    --line:#ead9c1; --ok:#7fae6a; --warn:#d9a441;
+    --shadow:0 10px 30px -12px rgba(120,70,30,.18); --ease:cubic-bezier(.22,1,.36,1);
+  }
+  html[data-theme="dark"]{
+    --bg-main:#1c1815; --bg-sidebar:#221d19; --bg-panel:#241f1b; --card:#2a2420;
+    --ink:#f1e6d8; --ink-soft:#c8b8a4; --ink-faint:#8a7a67;
+    --accent:#e58a54; --accent-2:#f0a877; --accent-dark:#0f0c0a;
+    --line:#3a322a; --shadow:0 10px 30px -12px rgba(0,0,0,.5);
+  }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; margin:0; }
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+    background: radial-gradient(900px 500px at 15% -10%, color-mix(in srgb, var(--bg-main) 80%, white 10%) 0%, transparent 60%),
+                radial-gradient(700px 500px at 100% 0%, color-mix(in srgb, var(--bg-main) 90%, white 5%) 0%, transparent 55%),
+                var(--bg-main);
+    color:var(--ink); display:flex; height:100vh; overflow:hidden; -webkit-font-smoothing:antialiased;
+    transition: background .3s, color .3s;
+  }
+  h1,h2,h3,.serif{ font-family:Georgia,'Iowan Old Style','Times New Roman',serif; }
+  @media (prefers-reduced-motion: reduce){ *{ animation-duration:.001ms !important; transition-duration:.001ms !important; } }
+  ::-webkit-scrollbar{ width:7px; } ::-webkit-scrollbar-thumb{ background:var(--line); border-radius:8px; }
+
+  /* ---------- Left sidebar ---------- */
+  .sidebar{ width:264px; background:var(--bg-sidebar); border-right:1px solid var(--line); padding:20px 16px; display:flex; flex-direction:column; gap:16px; flex-shrink:0; animation:fadeIn .5s var(--ease); }
+  .brand{ display:flex; align-items:center; gap:11px; }
+  .brand canvas{ width:38px; height:38px; filter:drop-shadow(0 6px 10px rgba(184,86,47,.25)); }
+  .brand-text h1{ font-size:16px; margin:0; font-weight:500; }
+  .brand-text span{ font-size:9.5px; letter-spacing:2px; color:var(--ink-faint); }
+  .new-convo{ background:var(--accent-dark); color:#fff; border:none; border-radius:11px; padding:11px 14px; font-size:13.5px; text-align:left; display:flex; align-items:center; gap:8px; cursor:pointer; transition:transform .22s var(--ease), box-shadow .22s; box-shadow:0 6px 16px -6px rgba(0,0,0,.35); }
+  .new-convo:hover{ transform:translateY(-2px); }
+  .search{ background:var(--card); border:1px solid var(--line); border-radius:11px; padding:9px 11px; font-size:12.5px; color:var(--ink-faint); }
+  .search:focus{ outline:none; border-color:var(--accent-2); box-shadow:0 0 0 4px rgba(217,138,79,.15); }
+  .recent-label{ font-size:10px; letter-spacing:1.5px; color:var(--ink-faint); display:flex; justify-content:space-between; }
+  .convo-list{ display:flex; flex-direction:column; gap:3px; overflow-y:auto; flex:1; }
+  .convo-item{ padding:9px 11px; border-radius:9px; cursor:pointer; border-left:3px solid transparent; transition:background .2s,transform .15s; }
+  .convo-item:hover{ background:color-mix(in srgb, var(--card) 70%, transparent); }
+  .convo-item.active{ background:var(--card); border-left-color:var(--accent); box-shadow:var(--shadow); }
+  .convo-item .title{ font-size:13px; } .convo-item .meta{ font-size:10.5px; color:var(--ink-faint); }
+  .side-foot{ display:flex; flex-direction:column; gap:8px; }
+  .backend-status{ background:var(--card); border:1px solid var(--line); border-radius:11px; padding:9px 11px; display:flex; justify-content:space-between; align-items:center; font-size:11.5px; cursor:pointer; }
+  .backend-status .dot{ width:7px; height:7px; border-radius:50%; background:var(--ok); margin-right:6px; animation:pulse 2.2s infinite; }
+  .backend-status.mocked .dot{ background:var(--warn); }
+  .badge{ font-size:9.5px; padding:3px 8px; border-radius:99px; background:#eee2; color:var(--ink-faint); }
+  .badge.live{ background:#7fae6a33; color:#4b7a3c; } .badge.mocked{ background:#d9a44133; color:#a9782d; }
+
+  /* ---------- Main ---------- */
+  .main{ flex:1; display:flex; flex-direction:column; min-width:0; }
+  .main-header{ display:flex; justify-content:space-between; align-items:center; padding:18px 28px; border-bottom:1px solid var(--line); }
+  .main-header h2{ font-size:19px; font-weight:400; margin:0; }
+  .export-btn{ background:var(--card); border:1px solid var(--line); border-radius:9px; padding:6px 12px; font-size:12.5px; color:var(--ink-soft); cursor:pointer; }
+  .status-pill{ display:flex; align-items:center; gap:6px; font-size:11px; color:var(--ink-soft); background:var(--card); border:1px solid var(--line); border-radius:99px; padding:5px 11px; margin-left:8px; }
+  .status-pill .dot{ width:6px; height:6px; border-radius:50%; background:var(--ok); }
+  .header-actions{ display:flex; align-items:center; }
+
+  .chat{ flex:1; overflow-y:auto; padding:24px 28px; display:flex; flex-direction:column; gap:18px; scroll-behavior:smooth; }
+  .row-user{ display:flex; align-items:flex-start; justify-content:flex-end; animation:riseIn .4s var(--ease); }
+  .msg-user .bubble{ background:var(--bg-panel); border:1px solid var(--line); padding:10px 15px; border-radius:15px 15px 3px 15px; font-size:13.5px; max-width:60%; }
+  .avatar-user{ width:34px; height:34px; border-radius:10px; margin-left:9px; background:linear-gradient(135deg,#d98a4f,#8a6a3f); }
+  .row-assistant{ display:flex; gap:12px; align-items:flex-start; animation:riseIn .45s var(--ease); }
+  .avatar-ai canvas{ width:36px; height:36px; display:block; filter:drop-shadow(0 6px 12px rgba(184,86,47,.28)); }
+  .assistant-body{ flex:1; min-width:0; }
+  .status-line{ display:flex; align-items:center; gap:8px; font-size:12px; color:var(--ink-faint); margin-bottom:8px; cursor:pointer; }
+  .status-line:hover{ color:var(--accent); }
+  .status-line .live-dots span{ display:inline-block; animation:blink 1.4s infinite; }
+  .status-line .live-dots span:nth-child(2){ animation-delay:.2s; } .status-line .live-dots span:nth-child(3){ animation-delay:.4s; }
+  .findings{ animation:riseIn .4s var(--ease); }
+  .findings h3{ font-size:18px; font-weight:400; margin:0 0 6px; }
+  .findings p{ font-size:14px; line-height:1.65; margin:0 0 12px; }
+  table.result{ width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:11px; overflow:hidden; font-size:12.5px; margin-bottom:12px; box-shadow:var(--shadow); }
+  table.result th{ text-align:left; background:color-mix(in srgb, var(--accent) 12%, var(--card)); padding:8px 13px; font-weight:500; color:var(--ink-soft); font-size:10.5px; letter-spacing:.5px; }
+  table.result td{ padding:8px 13px; border-top:1px solid var(--line); }
+
+  .composer{ padding:14px 28px 20px; }
+  .attach-preview{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
+  .chip{ display:flex; align-items:center; gap:5px; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:4px 9px; font-size:11px; color:var(--ink-soft); }
+  .chip button{ border:none; background:none; color:var(--ink-faint); cursor:pointer; font-size:12px; }
+  .composer-box{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:11px 14px; box-shadow:0 10px 28px -10px rgba(60,40,20,.15); transition:box-shadow .25s, border-color .25s; }
+  .composer-box:focus-within{ border-color:var(--accent-2); box-shadow:0 0 0 4px rgba(217,138,79,.13); }
+  .composer-box textarea{ width:100%; border:none; outline:none; resize:none; font-size:13.5px; font-family:inherit; min-height:20px; max-height:130px; background:transparent; color:var(--ink); }
+  .composer-footer{ display:flex; justify-content:space-between; align-items:center; margin-top:7px; }
+  .icon-btn{ width:30px; height:30px; border-radius:8px; border:1px solid var(--line); background:transparent; color:var(--ink-soft); cursor:pointer; font-size:14px; }
+  .icon-btn:hover{ background:var(--bg-sidebar); }
+  .footer-left{ display:flex; gap:6px; }
+  .send-btn{ width:32px; height:32px; border-radius:50%; border:none; background:var(--accent); color:#fff; cursor:pointer; transition:transform .2s var(--ease), background .2s; box-shadow:0 6px 14px -5px rgba(184,86,47,.55); }
+  .send-btn:hover{ transform:translateY(-2px) rotate(8deg); background:var(--accent-2); }
+  .send-btn.sending{ animation:sendPulse .5s var(--ease); }
+  .hint{ font-size:10.5px; color:var(--ink-faint); text-align:center; padding-top:6px; }
+
+  /* ---------- Right panel ---------- */
+  .panel{ width:300px; background:var(--bg-sidebar); border-left:1px solid var(--line); padding:18px 16px; display:flex; flex-direction:column; gap:16px; overflow-y:auto; flex-shrink:0; }
+  .p-section{ background:var(--card); border:1px solid var(--line); border-radius:12px; padding:13px 14px; box-shadow:var(--shadow); }
+  .p-label{ font-size:10px; letter-spacing:1.5px; color:var(--ink-faint); margin-bottom:9px; display:flex; justify-content:space-between; align-items:center; }
+  .theme-toggle{ display:flex; align-items:center; gap:6px; background:var(--bg-sidebar); border:1px solid var(--line); border-radius:99px; padding:4px 4px; cursor:pointer; }
+  .theme-toggle .knob{ width:16px; height:16px; border-radius:50%; background:var(--accent); transition:transform .25s var(--ease); }
+  html[data-theme="dark"] .theme-toggle .knob{ transform:translateX(16px); }
+  .theme-toggle span{ font-size:11px; padding:0 2px; }
+
+  .model-dd{ position:relative; }
+  .model-btn{ width:100%; display:flex; justify-content:space-between; align-items:center; background:var(--bg-sidebar); border:1px solid var(--line); border-radius:9px; padding:9px 11px; font-size:13px; color:var(--ink); cursor:pointer; }
+  .model-list{ position:absolute; top:calc(100% + 6px); left:0; right:0; background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:var(--shadow); overflow:hidden; z-index:5; display:none; }
+  .model-list.open{ display:block; }
+  .model-opt{ padding:9px 11px; font-size:12.5px; cursor:pointer; }
+  .model-opt:hover{ background:var(--bg-sidebar); }
+  .model-opt.sel{ color:var(--accent); font-weight:600; }
+
+  .panel-steps{ display:flex; flex-direction:column; }
+  .pstep{ display:flex; gap:10px; position:relative; padding-bottom:16px; }
+  .pstep:last-child{ padding-bottom:0; }
+  .pstep .col{ display:flex; flex-direction:column; align-items:center; }
+  .pstep .circle{ width:18px; height:18px; border-radius:50%; border:2px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:10px; color:transparent; transition:all .35s var(--ease); flex-shrink:0; }
+  .pstep .stem{ width:2px; flex:1; background:var(--line); margin-top:2px; }
+  .pstep.done .circle{ border-color:var(--accent); background:var(--accent); color:#fff; }
+  .pstep.done .stem{ background:var(--accent); }
+  .pstep.active .circle{ border-color:var(--accent-2); animation:ring 1.1s ease-in-out infinite; }
+  .pstep .name{ font-size:12.5px; font-weight:600; letter-spacing:.3px; }
+  .pstep .detail{ font-size:11.5px; color:var(--ink-faint); margin-top:2px; line-height:1.4; }
+
+  .trace{ max-height:150px; overflow-y:auto; display:flex; flex-direction:column; gap:5px; font-size:11.5px; color:var(--ink-soft); }
+  .trace .tline{ animation:riseIn .3s var(--ease); border-left:2px solid var(--line); padding-left:8px; }
+  .trace .tline.cur{ color:var(--accent); border-left-color:var(--accent-2); }
+  .trace:empty::after{ content:'Idle — send a message to see the pipeline think.'; color:var(--ink-faint); }
+
+  .attach-zone{ border:1.5px dashed var(--line); border-radius:11px; padding:14px; text-align:center; cursor:pointer; color:var(--ink-faint); font-size:12.5px; transition:border-color .2s, background .2s; }
+  .attach-zone:hover{ border-color:var(--accent-2); background:color-mix(in srgb, var(--accent) 5%, transparent); }
+  .attach-zone .plus{ font-size:18px; color:var(--accent); display:block; margin-bottom:2px; }
+  .attach-tools{ display:none; grid-template-columns:1fr 1fr; gap:6px; margin-top:10px; }
+  .attach-tools.open{ display:grid; }
+  .attach-tools button{ font-size:11px; padding:8px 6px; border-radius:8px; border:1px solid var(--line); background:var(--bg-sidebar); color:var(--ink-soft); cursor:pointer; }
+  .attach-tools button.rec.on{ background:#c0392b22; border-color:#c0392b; color:#c0392b; animation:pulse 1.4s infinite; }
+  .rec-timer{ text-align:center; font-size:11px; color:var(--ink-faint); margin-top:6px; display:none; }
+  .rec-timer.show{ display:block; }
+  .attach-list{ display:flex; flex-direction:column; gap:6px; margin-top:10px; }
+  .file-chip{ display:flex; align-items:center; gap:8px; background:var(--bg-sidebar); border:1px solid var(--line); border-radius:9px; padding:7px 9px; font-size:11.5px; }
+  .file-chip .ficon{ width:26px; height:26px; border-radius:7px; display:flex; align-items:center; justify-content:center; background:var(--accent); color:#fff; font-size:11px; flex-shrink:0; }
+  .file-chip .fname{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .file-chip button{ border:none; background:none; color:var(--ink-faint); cursor:pointer; }
+
+  @keyframes fadeIn{ from{opacity:0; transform:translateX(-6px);} to{opacity:1; transform:none;} }
+  @keyframes riseIn{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:none;} }
+  @keyframes pulse{ 0%,100%{ box-shadow:0 0 0 3px rgba(127,174,106,.2);} 50%{ box-shadow:0 0 0 6px rgba(127,174,106,.05);} }
+  @keyframes ring{ 0%,100%{ box-shadow:0 0 0 0 rgba(217,138,79,.35);} 50%{ box-shadow:0 0 0 5px rgba(217,138,79,0);} }
+  @keyframes blink{ 0%,80%,100%{opacity:.25;} 40%{opacity:1;} }
+  @keyframes sendPulse{ 0%{transform:scale(1);} 50%{transform:scale(1.25);} 100%{transform:scale(1);} }
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="brand">
+    <canvas id="logoCanvas" width="90" height="90"></canvas>
+    <div class="brand-text"><h1>Quietly</h1><span>A THINKING SPACE</span></div>
+  </div>
+  <button class="new-convo" onclick="newConversation()">+ New conversation</button>
+  <input class="search" placeholder="Search conversations" />
+  <div class="recent-label"><span>RECENT</span><span id="convoCount">1</span></div>
+  <div class="convo-list" id="convoList"></div>
+  <div class="side-foot">
+    <div class="backend-status" id="backendStatus" onclick="editBackend()">
+      <div><span class="dot"></span><b id="backendLabel">Backend</b></div>
+      <span class="badge" id="backendBadge">…</span>
+    </div>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="main-header">
+    <h2 id="convoTitle">New conversation</h2>
+    <div class="header-actions">
+      <button class="export-btn" onclick="exportChat()">Export</button>
+      <div class="status-pill"><span class="dot" id="pillDot"></span><span id="pillText">checking…</span></div>
+    </div>
+  </div>
+
+  <div class="chat" id="chat"></div>
+
+  <div class="composer">
+    <div class="attach-preview" id="composerPreview"></div>
+    <div class="composer-box">
+      <textarea id="input" placeholder="Message your pipeline…" rows="1" oninput="autoGrow(this)"
+        onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();send();}"></textarea>
+      <div class="composer-footer">
+        <div class="footer-left">
+          <button class="icon-btn" title="Attachments" onclick="jumpToAttach()">📎</button>
+        </div>
+        <button class="send-btn" id="sendBtn" onclick="send()">↑</button>
+      </div>
+    </div>
+    <div class="hint">Streaming from <span id="hintUrl"></span> · Your chats stay in this browser</div>
+  </div>
+</main>
+
+<aside class="panel">
+  <div class="p-section">
+    <div class="p-label">MODEL
+      <div class="theme-toggle" onclick="toggleTheme()" title="Toggle dark mode"><span>☀</span><div class="knob"></div><span>☾</span></div>
+    </div>
+    <div class="model-dd">
+      <div class="model-btn" onclick="document.getElementById('modelList').classList.toggle('open')">
+        <span id="modelLabel">Sovereign Qwen (Ollama)</span><span>⌄</span>
+      </div>
+      <div class="model-list" id="modelList"></div>
+    </div>
+  </div>
+
+  <div class="p-section">
+    <div class="p-label">PIPELINE</div>
+    <div class="panel-steps" id="panelSteps"></div>
+  </div>
+
+  <div class="p-section">
+    <div class="p-label">MODEL THINKING</div>
+    <div class="trace" id="thinkingTrace"></div>
+  </div>
+
+  <div class="p-section" id="attachSection">
+    <div class="p-label">ATTACHMENTS</div>
+    <div class="attach-zone" onclick="document.getElementById('attachTools').classList.toggle('open')">
+      <span class="plus">+</span>Add files, images or audio
+    </div>
+    <div class="attach-tools" id="attachTools">
+      <button onclick="fileInput.click()">📄 Upload file</button>
+      <button class="rec" id="recBtn" onclick="toggleRecording()">🎙 Record audio</button>
+      <button onclick="audioInput.click()" style="grid-column:1/-1">🎵 Upload audio file</button>
+    </div>
+    <div class="rec-timer" id="recTimer">Recording… 0:00</div>
+    <div class="attach-list" id="attachList"></div>
+    <input type="file" id="fileInput" style="display:none" multiple accept=".pdf,.txt,.png,.jpg,.jpeg,.md,.csv" onchange="handleFiles(this.files,'file')">
+    <input type="file" id="audioInput" style="display:none" accept="audio/*" onchange="handleFiles(this.files,'audio')">
+  </div>
+</aside>
+
+<script>
+/* ---------------- Config ---------------- */
+const CONFIG = { backendUrl: localStorage.getItem('quietly_backend') || 'http://127.0.0.1:8017', endpoint:'/query', model:'sovereign-qwen' };
+document.getElementById('hintUrl').textContent = CONFIG.backendUrl;
+const fileInput = document.getElementById('fileInput');
+const audioInput = document.getElementById('audioInput');
+
+function editBackend(){
+  const url = prompt('Backend URL', CONFIG.backendUrl);
+  if(url){ CONFIG.backendUrl=url; localStorage.setItem('quietly_backend',url); document.getElementById('hintUrl').textContent=url; checkBackend(); }
+}
+function autoGrow(el){ el.style.height='20px'; el.style.height=Math.min(el.scrollHeight,130)+'px'; }
+function jumpToAttach(){ document.getElementById('attachSection').scrollIntoView({behavior:'smooth',block:'center'}); document.getElementById('attachTools').classList.add('open'); }
+
+/* ---------------- Theme ---------------- */
+function initTheme(){ if(localStorage.getItem('quietly_theme')==='dark'){ document.documentElement.setAttribute('data-theme','dark'); } }
+function toggleTheme(){
+  const dark = document.documentElement.getAttribute('data-theme')==='dark';
+  if(dark){ document.documentElement.removeAttribute('data-theme'); localStorage.setItem('quietly_theme','light'); }
+  else { document.documentElement.setAttribute('data-theme','dark'); localStorage.setItem('quietly_theme','dark'); }
+}
+initTheme();
+
+/* ---------------- Model choice ---------------- */
+const MODELS = [
+  {id:'sovereign-qwen', name:'Sovereign Qwen (Ollama)'},
+  {id:'qwen2.5-vl-3b', name:'Qwen 2.5 VL 3B'},
+  {id:'llava-local', name:'LLaVA (local)'}
+];
+function renderModelList(){
+  const el = document.getElementById('modelList');
+  el.innerHTML = MODELS.map(m => `<div class="model-opt ${m.id===CONFIG.model?'sel':''}" onclick="selectModel('${m.id}')">${m.name}</div>`).join('');
+}
+function selectModel(id){
+  CONFIG.model = id;
+  document.getElementById('modelLabel').textContent = MODELS.find(m=>m.id===id).name;
+  document.getElementById('modelList').classList.remove('open');
+  renderModelList();
+}
+renderModelList();
+document.addEventListener('click', e => { if(!e.target.closest('.model-dd')) document.getElementById('modelList').classList.remove('open'); });
+
+/* ---------------- Tiny offline 3D renderer (no libraries) ---------------- */
+function make3D(canvas, palette, opts){
+  opts = opts||{};
+  const dpr = Math.min(window.devicePixelRatio||1,2);
+  const size = canvas.width;
+  canvas.width = size*dpr; canvas.height = size*dpr; canvas.style.width=size+'px'; canvas.style.height=size+'px';
+  const ctx = canvas.getContext('2d'); ctx.scale(dpr,dpr);
+  const w=size,h=size,t=(1+Math.sqrt(5))/2;
+  const raw=[[-1,t,0],[1,t,0],[-1,-t,0],[1,-t,0],[0,-1,t],[0,1,t],[0,-1,-t],[0,1,-t],[t,0,-1],[t,0,1],[-t,0,-1],[-t,0,1]];
+  const norm=p=>{const m=Math.hypot(p[0],p[1],p[2]);return[p[0]/m,p[1]/m,p[2]/m];};
+  const verts = raw.map(norm);
+  const faces=[[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]];
+  let angle=0, wobble=0;
+  function rotate(p,a,wob){ let [x,y,z]=p; let cx=Math.cos(a),sx=Math.sin(a); [x,z]=[x*cx-z*sx,x*sx+z*cx]; let cy=Math.cos(wob),sy=Math.sin(wob); [y,z]=[y*cy-z*sy,y*sy+z*cy]; return [x,y,z]; }
+  function project(p){ const scale=w*0.34,dist=3.1; const z=p[2]+dist; const f=scale/z; return [w/2+p[0]*f, h/2+p[1]*f, z]; }
+  function draw(){
+    ctx.clearRect(0,0,w,h);
+    const rotated = verts.map(v=>rotate(v,angle,Math.sin(wobble)*0.25));
+    const projected = rotated.map(project);
+    const df = faces.map(f=>{ const avgZ=(projected[f[0]][2]+projected[f[1]][2]+projected[f[2]][2])/3; const nz=(rotated[f[0]][2]+rotated[f[1]][2]+rotated[f[2]][2])/3; return {f,avgZ,nz}; }).sort((a,b)=>b.avgZ-a.avgZ);
+    df.forEach(({f,nz})=>{ ctx.beginPath(); f.forEach((i,j)=>{ const [x,y]=projected[i]; j===0?ctx.moveTo(x,y):ctx.lineTo(x,y); }); ctx.closePath(); ctx.fillStyle=palette(0.42+0.5*((nz+1)/2)); ctx.fill(); });
+    angle += opts.speed||0.014; wobble += 0.008;
+    requestAnimationFrame(draw);
+  }
+  draw();
+}
+make3D(document.getElementById('logoCanvas'), s=>`rgba(184,86,47,${0.3+s*0.65})`, {speed:0.016});
+function aiAvatarCanvas(){ const c=document.createElement('canvas'); c.width=76; c.height=76; make3D(c, s=>`rgba(201,111,61,${0.28+s*0.68})`, {speed:0.02}); return c; }
+
+/* ---------------- Conversation state ---------------- */
+let conversations = [{ id:1, title:'New conversation', messages:[] }];
+let activeId = 1;
+let attachments = [];
+let recording = false, mediaRecorder=null, recChunks=[], recSeconds=0, recTimerH=null;
+
+function renderConvoList(){
+  const list = document.getElementById('convoList'); list.innerHTML='';
+  conversations.slice().reverse().forEach(c=>{
+    const div=document.createElement('div'); div.className='convo-item'+(c.id===activeId?' active':'');
+    div.innerHTML = `<div class="title">${c.title}</div><div class="meta">${c.messages.length} messages</div>`;
+    div.onclick = ()=>{ activeId=c.id; renderAll(); };
+    list.appendChild(div);
+  });
+  document.getElementById('convoCount').textContent = conversations.length;
+}
+function newConversation(){ const id=Date.now(); conversations.push({id,title:'New conversation',messages:[]}); activeId=id; renderAll(); }
+function currentConvo(){ return conversations.find(c=>c.id===activeId); }
+
+function renderAll(){
+  renderConvoList();
+  const convo = currentConvo();
+  document.getElementById('convoTitle').textContent = convo.title;
+  const chat = document.getElementById('chat'); chat.innerHTML='';
+  convo.messages.forEach(m=>appendMessageDOM(m));
+  chat.scrollTop = chat.scrollHeight;
+  const last = [...convo.messages].reverse().find(m=>m.role==='assistant');
+  renderPanel(last);
+}
+
+function appendMessageDOM(m){
+  const chat = document.getElementById('chat');
+  if(m.role==='user'){
+    const row=document.createElement('div'); row.className='row-user';
+    row.innerHTML = `<div class="bubble">${escapeHtml(m.text)}</div><div class="avatar-user"></div>`;
+    chat.appendChild(row);
+  } else {
+    const row=document.createElement('div'); row.className='row-assistant';
+    const avatarWrap=document.createElement('div'); avatarWrap.className='avatar-ai'; avatarWrap.appendChild(aiAvatarCanvas());
+    const body=document.createElement('div'); body.className='assistant-body';
+    const done = m.steps.every(s=>s.status==='done');
+    const statusLine = done
+      ? `<div class="status-line" onclick="renderPanel(conv_msg(${m.id}))">✓ Answered · ${m.steps.length} steps — view pipeline →</div>`
+      : `<div class="status-line"><span class="live-dots">${m.thinking||'Thinking'}<span>.</span><span>.</span><span>.</span></span></div>`;
+    body.innerHTML = statusLine + (m.answerHtml||'');
+    row.appendChild(avatarWrap); row.appendChild(body); chat.appendChild(row);
+  }
+  chat.scrollTop = chat.scrollHeight;
+}
+function conv_msg(id){ return currentConvo().messages.find(m=>m.id===id); }
+
+const STEP_NAMES = ['ROUTER','RETRIEVER','REASONER','VERIFIER','SUMMARIZER'];
+function blankSteps(){ return STEP_NAMES.map(n=>({name:n,status:'pending',detail:''})); }
+
+function renderPanel(m){
+  const stepsEl = document.getElementById('panelSteps');
+  const steps = (m && m.steps) || blankSteps();
+  stepsEl.innerHTML = steps.map((s,i)=>`
+    <div class="pstep ${s.status==='done'?'done':(s.status==='active'?'active':'')}">
+      <div class="col"><div class="circle">${s.status==='done'?'✓':''}</div>${i<steps.length-1?'<div class="stem"></div>':''}</div>
+      <div><div class="name">${s.name}</div><div class="detail">${s.detail || (s.status==='pending'?'Waiting…':'Working…')}</div></div>
+    </div>`).join('');
+  const trace = document.getElementById('thinkingTrace');
+  const lines = (m && m.trace) || [];
+  trace.innerHTML = lines.map((l,i)=>`<div class="tline ${i===lines.length-1 && m && !allDone(m)?'cur':''}">${escapeHtml(l)}</div>`).join('');
+  trace.scrollTop = trace.scrollHeight;
+}
+function allDone(m){ return m.steps.every(s=>s.status==='done'); }
+
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ---------------- Attachments ---------------- */
+function handleFiles(fileList, kind){
+  Array.from(fileList).forEach(f=>{
+    attachments.push({ id:Date.now()+Math.random(), name:f.name, size:f.size, kind: kind==='audio'?'audio':fileKind(f.name), file:f });
+  });
+  renderAttachments();
+}
+function fileKind(name){
+  const ext = name.split('.').pop().toLowerCase();
+  if(ext==='pdf') return 'pdf';
+  if(['png','jpg','jpeg','gif','webp'].includes(ext)) return 'image';
+  if(['txt','md','csv'].includes(ext)) return 'text';
+  return 'file';
+}
+const ICONS = { pdf:'📕', image:'🖼', text:'📄', audio:'🎵', file:'📎' };
+function renderAttachments(){
+  const list = document.getElementById('attachList');
+  list.innerHTML = attachments.map(a=>`
+    <div class="file-chip"><div class="ficon">${ICONS[a.kind]}</div>
+    <div class="fname">${escapeHtml(a.name)}</div>
+    <button onclick="removeAttachment('${a.id}')">✕</button></div>`).join('');
+  const preview = document.getElementById('composerPreview');
+  preview.innerHTML = attachments.map(a=>`<div class="chip">${ICONS[a.kind]} ${escapeHtml(a.name)} <button onclick="removeAttachment('${a.id}')">✕</button></div>`).join('');
+}
+function removeAttachment(id){ attachments = attachments.filter(a=>String(a.id)!==String(id)); renderAttachments(); }
+
+async function toggleRecording(){
+  const btn = document.getElementById('recBtn');
+  const timer = document.getElementById('recTimer');
+  if(!recording){
+    try{
+      const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+      recChunks = []; mediaRecorder = new MediaRecorder(stream);
+      mediaRecorder.ondataavailable = e => recChunks.push(e.data);
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(recChunks, {type:'audio/webm'});
+        const file = new File([blob], `recording-${Date.now()}.webm`, {type:'audio/webm'});
+        attachments.push({ id:Date.now()+Math.random(), name:file.name, size:file.size, kind:'audio', file });
+        renderAttachments();
+        stream.getTracks().forEach(t=>t.stop());
+      };
+      mediaRecorder.start(); recording=true; recSeconds=0;
+      btn.classList.add('on'); btn.textContent='⏹ Stop recording';
+      timer.classList.add('show');
+      recTimerH = setInterval(()=>{ recSeconds++; const m=String(Math.floor(recSeconds/60)).padStart(1,'0'); const s=String(recSeconds%60).padStart(2,'0'); timer.textContent=`Recording… ${m}:${s}`; }, 1000);
+    }catch(e){ alert('Microphone unavailable — check browser permissions (recording needs https or localhost).'); }
+  } else {
+    mediaRecorder.stop(); recording=false; clearInterval(recTimerH);
+    btn.classList.remove('on'); btn.textContent='🎙 Record audio'; timer.classList.remove('show');
+  }
+}
+
+/* ---------------- Sending ---------------- */
+const THINK_LINES = {
+  ROUTER: ['Reading the request…','Choosing the right pipeline agent…'],
+  RETRIEVER: ['Sifting through the vault for relevant passages…','Cross-checking the index for matches…'],
+  REASONER: ['Brainstorming possible answers…','Drafting a response grounded in retrieved context…'],
+  VERIFIER: ['Cross-referencing each claim against sources…','Double-checking for contradictions…'],
+  SUMMARIZER: ['Composing the final answer…','Tightening the language…']
+};
+
+async function send(){
+  const input = document.getElementById('input');
+  const text = input.value.trim();
+  if(!text && attachments.length===0) return;
+  const btn = document.getElementById('sendBtn'); btn.classList.add('sending'); setTimeout(()=>btn.classList.remove('sending'),500);
+
+  const convo = currentConvo();
+  if(convo.messages.length===0) convo.title = text.length>40 ? text.slice(0,40)+'…' : (text || 'New conversation');
+  convo.messages.push({ role:'user', text: text || '(attachment)' });
+  input.value=''; input.style.height='20px';
+  const sentAttachments = attachments.slice(); attachments=[]; renderAttachments();
+
+  const aiMsg = { role:'assistant', id:Date.now(), steps: blankSteps(), trace:[], thinking:'Thinking', answerHtml:'' };
+  convo.messages.push(aiMsg);
+  renderAll();
+
+  try {
+    let res;
+    if(sentAttachments.length){
+      const fd = new FormData();
+      fd.append('message', text); fd.append('model', CONFIG.model); fd.append('conversation_id', convo.id);
+      sentAttachments.forEach(a => fd.append('files', a.file, a.name));
+      res = await fetch(CONFIG.backendUrl + CONFIG.endpoint, { method:'POST', body: fd });
+    } else {
+      res = await fetch(CONFIG.backendUrl + CONFIG.endpoint, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({message:text, model:CONFIG.model, conversation_id:convo.id}) });
+    }
+    if(!res.ok) throw new Error('bad response');
+    const data = await res.json();
+    aiMsg.steps = data.steps || STEP_NAMES.map(n=>({name:n,status:'done',detail:''}));
+    aiMsg.trace = data.thinking || aiMsg.trace;
+    aiMsg.answerHtml = renderAnswer(data.answer || data.text || '');
+  } catch(e){
+    await mockRun(aiMsg);
+  }
+  renderAll();
+}
+
+function renderAnswer(text){ return `<div class="findings"><h3>Findings</h3><p>${escapeHtml(text).replace(/\n/g,'<br>')}</p></div>`; }
+
+async function mockRun(aiMsg){
+  for(let i=0;i<aiMsg.steps.length;i++){
+    aiMsg.steps[i].status='active';
+    const lines = THINK_LINES[aiMsg.steps[i].name];
+    for(const l of lines){ aiMsg.trace.push(l); renderAll(); await new Promise(r=>setTimeout(r,260)); }
+    aiMsg.steps[i].status='done';
+    aiMsg.steps[i].detail = lines[lines.length-1];
+    renderAll();
+  }
+  aiMsg.answerHtml = `<div class="findings"><h3>A thoughtful starting point</h3>
+    <p>Your backend isn't connected yet, so this is a mocked walkthrough. Point the URL in the sidebar at your FastAPI server's <code>/query</code> endpoint (accepts multipart form data when files are attached) to go live.</p>
+    <table class="result"><tr><th>Step</th><th>Result</th></tr>${aiMsg.steps.map(s=>`<tr><td>${s.name}</td><td>${s.detail}</td></tr>`).join('')}</table></div>`;
+}
+
+function exportChat(){
+  const convo = currentConvo();
+  const blob = new Blob([JSON.stringify(convo,null,2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=(convo.title||'conversation')+'.json'; a.click();
+}
+
+async function checkBackend(){
+  const badge=document.getElementById('backendBadge'), label=document.getElementById('backendLabel');
+  const pillDot=document.getElementById('pillDot'), pillText=document.getElementById('pillText'), box=document.getElementById('backendStatus');
+  label.textContent = CONFIG.backendUrl.replace(/^https?:\/\//,'');
+  try{
+    const res = await fetch(CONFIG.backendUrl+'/health');
+    if(res.ok){ badge.textContent='LIVE'; badge.className='badge live'; box.classList.remove('mocked'); pillText.textContent='LIVE · '+CONFIG.backendUrl.replace(/^https?:\/\//,''); pillDot.style.background='#7fae6a'; return; }
+    throw 0;
+  }catch(e){ badge.textContent='MOCKED'; badge.className='badge mocked'; box.classList.add('mocked'); pillText.textContent='MOCKED'; pillDot.style.background='#d9a441'; }
+}
+
+renderAll(); checkBackend();
+</script>
+</body>
+</html>

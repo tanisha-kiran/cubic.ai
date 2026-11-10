@@ -1,0 +1,3 @@
+# Preserve the locked UI bytes exactly across Windows checkouts.
+/frontend_quietly.html -text
+/assets/** -text

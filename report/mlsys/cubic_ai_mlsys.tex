@@ -1,0 +1,159 @@
+%%%%%%%% MLSys-style empirical paper %%%%%%%%
+\documentclass{article}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{subfigure}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{url}
+\usepackage{hyperref}
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+\usepackage{mlsys2025}
+\setcitestyle{numbers,square}
+\mlsystitlerunning{Local Multimodal Document Question Answering}
+
+\begin{document}
+\twocolumn[
+\mlsystitle{Local Multimodal Document Question Answering: An Evidence-Bounded Evaluation}
+\mlsyssetsymbol{equal}{*}
+\begin{mlsysauthorlist}
+\mlsysauthor{Anonymous Authors}{}
+\end{mlsysauthorlist}
+\mlsysaffiliation{}{Anonymous Institution}
+\mlsyscorrespondingauthor{Anonymous Author}{anon.email@domain.com}
+\mlsyskeywords{local inference, document question answering, multimodal retrieval, QLoRA, privacy}
+\vskip 0.3in
+\begin{abstract}
+Local document question answering can reduce dependence on hosted inference, but the resulting system must be evaluated across answer quality, retrieval, latency, and operational behavior. We present an evidence-bounded evaluation of cubic.ai, a single-machine application combining document ingestion, a quantized Qwen2.5-VL reader, text retrieval, orchestration, answer checks, and page citations. On a common 368-question test fold from ChartQA, DocVQA, and InfographicVQA, the base and QLoRA-adapted 7B readers achieved unweighted macro scores of 0.807 and 0.820. The adapted-minus-base difference was 0.013 (stratified paired-bootstrap 95\% CI: $(-0.013, 0.040)$), so these results do not establish an accuracy gain. A 32B reference scored 0.830, but used default image processing and two Tesla T4 GPUs and is therefore not a controlled model-size comparison. In a separate text-native retrieval benchmark, BM25 led at rank 1 while hybrid reciprocal-rank fusion led at rank 5; these retrieval rankings were not compared end-to-end for answer quality. Small router and retry experiments are exploratory. Connection monitoring recorded no external connection from the application or model runner in the observed workloads, while the separate Ollama tray made one updater connection. A network-disabled test was not performed. We report these findings as measurements of this implementation, not guarantees of accuracy, security, or offline execution.
+\end{abstract}
+]
+\printAffiliationsAndNotice{}
+
+\section{Introduction}
+Contracts, invoices, forms, charts, and technical reports contain information that may be difficult to retrieve with text-only search and may be subject to data-governance requirements. Hosted language-model services can provide substantial capacity, but transmitting source documents may be unacceptable in some settings. Local execution avoids a required hosted inference call, but shifts the engineering problem to model size, image resolution, latency, data handling, and the verification of generated answers.
+
+Retrieval-augmented generation combines parametric generation with retrieved evidence \citep{lewis2020rag}. Document question answering adds visual and structural challenges: tables, charts, and infographics encode relationships that may not survive plain-text extraction. Benchmarks such as DocVQA, ChartQA, and InfographicVQA test complementary forms of document understanding \citep{mathew2021docvqa,masry2022chartqa,mathew2022infographicvqa}. Vision-language models provide a direct way to process page images \citep{bai2025qwen}, while local retrieval and quantized inference make deployment possible under limited resources.
+
+This paper studies cubic.ai, a local document QA application with multimodal ingestion, a Qwen2.5-VL reader, text retrieval, a LangGraph workflow, answer checks, and page citations. We focus on measured behavior rather than assuming that QLoRA, retrieval augmentation, or additional agentic stages improve accuracy. The reader benchmark sends questions and page images directly to the model; it does not execute the product's retrieval, router, verifier, or retry path. Separate experiments measure the full text-QA pipeline, retrieval rankings, CPU cost, security checks, and observed network connections.
+
+\paragraph{Contributions.}
+\begin{itemize}
+\item We report common-fold results for base and QLoRA-adapted 7B readers and a separately configured 32B reference, including uncertainty intervals, image budgets, hardware, and latency.
+\item We separate text-retrieval quality from downstream answer accuracy and report the lack of an end-to-end BM25/hybrid comparison.
+\item We characterize small router, verifier, and retry experiments as exploratory, and report their sample sizes and limitations.
+\item We document the observed network behavior and the failed malformed-login security test without treating local configuration as proof of offline execution.
+\end{itemize}
+
+\section{Related Work}
+\paragraph{Document retrieval and grounded generation.}
+RAG provides a general framework for conditioning generation on retrieved passages \citep{lewis2020rag}. Self-RAG learns when to retrieve and uses reflection tokens to critique generation \citep{asai2024selfrag}; recent agentic retrieval work exposes multiple retrieval operations for model-directed search \citep{du2026arag}. In contrast, cubic.ai uses a fixed workflow and explicit answer checks. Its verifier is a component of the implementation, not a new grounding method.
+
+Visual document retrieval is an alternative to indexing only extracted page text. ColPali embeds document-page images into multi-vector representations and evaluates visual retrieval on ViDoRe \citep{faysse2025colpali}. cubic.ai's retrieval benchmark instead uses extracted text chunks with dense MiniLM embeddings, BM25, or reciprocal-rank fusion. It does not implement visual-page retrieval, and its retrieval benchmark does not establish answer quality for any retrieval method.
+
+\paragraph{Adaptation and local inference.}
+LoRA learns low-rank updates while freezing the pretrained weights \citep{hu2022lora}; QLoRA combines low-rank adaptation with quantized weights to reduce fine-tuning memory requirements \citep{dettmers2023qlora}. Quantized inference and low-rank fine-tuning address different costs: this study measures an exported Q4\_K\_M deployment and one evaluated adapter but does not compare quantization schemes or inference engines. Offline assistants and assurance-oriented filtering provide related operational context \citep{bermuth2022jaco,alshahwan2024assured}; neither establishes that the present application is air-gapped or that its verifier guarantees correctness.
+
+\section{System and Experimental Method}
+\subsection{Application}
+cubic.ai ingests documents and associates extracted text with document and page identifiers. It indexes text chunks using all-MiniLM-L6-v2 embeddings \citep{reimers2019sbert,wang2020minilm} and Qdrant \citep{qdrant}, then routes requests through a LangGraph workflow that may retrieve evidence, generate an answer, check confidence and evidence overlap, and retry. BM25 and reciprocal-rank fusion provide lexical and rank-aggregation baselines \citep{robertson2009bm25,cormack2009rrf}. Short answers can be checked for unsupported numbers; user-facing answers may include page citations. These mechanisms support inspection but do not prove that a citation entails an answer. The reader benchmark below isolates model inference; it is distinct from the full-pipeline text-QA experiment.
+
+\subsection{Visual QA Sampling and Metrics}
+The held-out sample contains 532 items: 200 questions sampled with seed 2026 from the 2,500-question ChartQA test split; 200 DocVQA validation questions selected across 200 eligible documents after excluding 905 documents represented in training; and 132 InfographicVQA validation questions, one from each eligible document after excluding 368 training documents. At most one question per document is selected for DocVQA and InfographicVQA. A deterministic MD5-based assignment places 164 items in calibration and 368 in the test fold. The test fold contains 138 ChartQA, 135 DocVQA, and 95 InfographicVQA questions, with matched results for all three models.
+
+We use ChartQA relaxed accuracy with a 5\% relative tolerance for numeric answers, and ANLS for DocVQA and InfographicVQA. ANLS lowercases strings and collapses whitespace while retaining punctuation. Macro score is the unweighted mean of the three benchmark scores. Per-benchmark 95\% intervals are percentile bootstrap intervals with 2,000 question-level resamples and seed 0. Macro intervals resample within each benchmark before averaging benchmark scores; paired macro intervals use matched question-score pairs within each benchmark. These intervals quantify question-sample uncertainty, not variation across training runs. The generated report also gives a separate one-sided paired-bootstrap test with $p=0.141$ for adapted 7B over base 7B; this pooled per-item test is not the same statistic as the stratified macro interval.
+
+\subsection{Model Settings and Training Provenance}
+The two 7B runs use Q4\_K\_M and a maximum image budget of 262,144 pixels on one Tesla T4. The 32B Q4\_K\_M reference uses default image processing and two Tesla T4 GPUs. Its server maximum is 3,211,264 pixels; individual images are not asserted to use that full budget. The 32B result is therefore contextual and non-equivalent rather than a controlled model-size comparison. Latencies are reported as measured p50/p95 for each recorded run.
+
+Saved training metadata for the 600-example adapter records rank 16, $\alpha=32$, dropout 0.05, learning rate $2\times10^{-4}$, per-device batch size 1, gradient accumulation 4, paged AdamW 8-bit, BF16, gradient checkpointing, a 262,144-pixel cap, and seven target projection/MLP modules. It records five planned epochs but progress at step 222 of 750 and only one epoch-level loss record. A separate supplied configuration states one epoch, learning rate $3\times10^{-4}$, and gradient accumulation 8. Available records do not resolve which configuration produced the evaluated adapter, whether the planned schedule completed, or the training seed. We therefore describe saved metadata but do not claim a reproducible completed training recipe.
+
+\subsection{Additional Experiments}
+The retrieval benchmark uses 1,000 answerable SQuAD questions over 20 Wikipedia articles rendered as 144 text-native PDF pages. Gold chunks are identified from answer offsets. It measures retrieval ranking, not final answer accuracy. A synthetic character-substitution experiment measures retrieval under controlled text corruption but does not simulate real OCR omissions, layout damage, or merged lines.
+
+The separate text-QA experiment uses 200 answerable and 100 unanswerable questions and runs the full pipeline. The router ablation has 16 summary/key-point requests per setting across eight documents and uses a simple length-and-keyword proxy. The retry comparison uses 100 questions; only 31 retried items and three controls were rerun for result changes. The no-verifier comparison covers only a 34-item subset. These sample sizes are too small to establish general component benefits.
+
+\section{Results}
+\subsection{Reader Benchmark}
+Table~\ref{tab:reader} summarizes performance on the common 368-question test fold. All three metrics and latency summaries use the benchmark-specific scoring and logs described above.
+
+\begin{table*}[t]
+\caption{Reader results on the common 368-item test fold. ChartQA uses relaxed accuracy; DocVQA and InfographicVQA use ANLS. Macro is the unweighted mean. The 32B configuration is non-equivalent in image budget and GPU count.}
+\label{tab:reader}
+\centering
+\scriptsize
+\begin{tabular}{@{}p{0.85in}p{2.95in}p{0.85in}p{2.10in}@{}}
+\toprule
+Model & Per-benchmark score [95\% CI] & Macro [95\% CI] & Inference setting; latency p50/p95 (s)\\
+\midrule
+Base Qwen2.5-VL-7B &
+ChartQA: 0.833 [0.768, 0.891]; DocVQA: 0.914 [0.866, 0.952]; InfoVQA: 0.673 [0.581, 0.762] &
+0.807 [0.767, 0.846] &
+Q4\_K\_M; max 262,144 px; 1 T4; 2.2/2.4\\
+\addlinespace
+QLoRA-adapted Qwen2.5-VL-7B &
+ChartQA: 0.855 [0.797, 0.913]; DocVQA: 0.922 [0.880, 0.957]; InfoVQA: 0.683 [0.591, 0.771] &
+0.820 [0.782, 0.856] &
+Q4\_K\_M; max 262,144 px; 1 T4; 2.1/2.4\\
+\addlinespace
+Qwen2.5-VL-32B reference &
+ChartQA: 0.848 [0.790, 0.906]; DocVQA: 0.909 [0.864, 0.949]; InfoVQA: 0.733 [0.645, 0.814] &
+0.830 [0.793, 0.867] &
+Q4\_K\_M; default processing (server max 3,211,264 px); 2 T4s; 7.5/9.9; \textbf{non-equivalent}\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+The adapted-minus-base macro difference is $+0.013$ (stratified paired-bootstrap 95\% CI: $[-0.013,+0.040]$). The interval includes zero, so the result does not establish an accuracy benefit from this adapter. The 32B-minus-base and 32B-minus-adapted macro differences are $+0.023$ (95\% CI $[-0.014,+0.061]$) and $+0.010$ (95\% CI $[-0.024,+0.045]$), respectively. These are descriptive comparisons; the 32B runtime, image processing, and GPU count differ. The 7B p50 latency is about 2.1--2.2 seconds, compared with 7.5 seconds for the 32B run, but this is not a controlled efficiency comparison.
+
+\subsection{Text Retrieval and End-to-End QA}
+Table~\ref{tab:retrieval} reports clean-text retrieval rankings within a selected document and across the full corpus. BM25 has the strongest Recall@1 and MRR; hybrid RRF has the strongest Recall@5. The shipped pipeline uses dense retrieval. BM25 and hybrid were not each evaluated end-to-end with answer generation, so these rankings do not demonstrate an answer-accuracy improvement.
+
+\begin{table}[t]
+\caption{Retrieval quality on 1,000 questions and 144 text-native PDF pages.}
+\label{tab:retrieval}
+\centering
+\small
+\begin{tabular}{llrrr}
+\toprule
+Scope & Method & R@1 & R@5 & MRR\\
+\midrule
+Within document & Dense & 0.659 & 0.911 & 0.769\\
+ & BM25 & 0.816 & 0.944 & 0.874\\
+ & Hybrid RRF & 0.749 & 0.952 & 0.838\\
+\midrule
+Across corpus & Dense & 0.627 & 0.883 & 0.738\\
+ & BM25 & 0.794 & 0.920 & 0.855\\
+ & Hybrid RRF & 0.735 & 0.944 & 0.826\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On the 300-question text-QA workload, the adapted model achieved 70.5\% exact match and 80.2\% token F1 on 200 answerable questions. Correct refusal on 100 unanswerable questions was 17.0\%, compared with 49.0\% for the base 7B. The adapted model's higher answerable-question scores therefore coexist with weaker refusal behavior. A post-hoc refusal-threshold analysis raised the adapted model's correct-refusal rate from 17.9\% to 50.7\%, with 16.6\% of answerable items wrongly refused at threshold 0.70; this is not a validated deployment threshold.
+
+\subsection{Component Ablations}
+With the router enabled, all 16 summary/key-point requests met the predefined length-and-keyword proxy, compared with 6 of 16 without routing. The proxy is not a human-rated summary-quality measure, and eight documents provide limited evidence. In the 100-question retry experiment, overall accuracy was 46\% for the full pipeline and 47\% without retry. Of the 31 rerun items, retry helped one, hurt two, and left 28 unchanged. The no-verifier comparison covered only 34 rerun items and matched the no-retry output on 32; this workflow's verifier affects answers by triggering retry. These exploratory results do not establish that routing, verification, or retry improves general answer quality.
+
+\subsection{Latency, Privacy, and Security}
+On an 11th-generation Intel Core i3-1125G4 laptop with 23.7 GB RAM and no GPU, warm text-question latency was 2.5 seconds after model loading; the first text request after unload took 34.2 seconds. A first page-image read took 159.6 seconds cold and 4.6 seconds warm, where the warm result reused a cached prompt. This timing should not be interpreted as the cost of reading a new image.
+
+During a ten-step application workload, instrumentation recorded zero external connections and zero external DNS lookups, plus 18 loopback connections. A negative control with online checks enabled recorded 99 DNS lookups. Across two operating-system observation windows covering 569 samples, no external connection was recorded for the Ollama server or model runner. A separate Ollama desktop tray process made one HTTPS connection identified in its log as an update check. Connection sampling may miss short-lived connections; the network adapter was not disabled. These observations are not a guarantee of offline or air-gapped execution.
+
+The security suite passed 44 of 45 checks. Cross-user isolation checks passed, but malformed login input returned HTTP 500 instead of a client error. Lockout is tracked per network address, which can affect users behind shared NAT, and logout clears the cookie without revoking a copied stateless token before its 12-hour expiry. These results do not support a claim of high-assurance or production-ready security.
+
+\section{Discussion}
+The primary result is that this evaluated QLoRA-adapted reader did not demonstrate a macro-score gain over the base 7B model on the matched test fold. The 32B reference offers a contextual performance and latency point, not a fair scaling curve. Training provenance is incomplete: the records disagree on key hyperparameters and do not establish the seed or completed schedule. Future adaptation comparisons should preserve the exact training manifest and include repeated seeds.
+
+The retrieval measurements favor lexical retrieval on this text-native question set, but no downstream experiment establishes whether switching the product from dense retrieval to BM25 or hybrid search would improve final answers. The router's proxy result and the retry/verifier subsets are too small for broad conclusions. Larger, preregistered end-to-end tests with human evaluation and uncertainty estimates are needed.
+
+Local model loading and observed zero egress are different from a network-disabled execution guarantee. The tray updater's external connection reinforces the need to evaluate the whole deployment, including desktop processes and update mechanisms. A stronger offline claim requires a controlled network-disabled or enforced-egress test. The malformed-login failure, shared-address lockout, and lack of token revocation also require remediation and retesting.
+
+\section{Limitations}
+The evaluation uses one deterministic sample, one host setup, and one adapter whose training provenance remains unresolved. The 32B comparison differs in GPU count and image processing. The reader benchmark bypasses retrieval and the rest of the application pipeline. Retrieval gold chunks are automatically derived from answer offsets over clean text-native documents; synthetic substitutions do not reproduce scanned-page artifacts. Router, verifier, and retry ablations are small. Security results are a bounded test suite, not a security audit, and no network-disabled test was performed.
+
+\section{Conclusion}
+We evaluated cubic.ai as a local multimodal document QA application and report model, retrieval, pipeline, latency, security, and network observations separately. On 368 matched test items, the adapted 7B reader's macro score exceeded the base reader by 0.013, but the paired interval included zero. BM25 led at rank 1 and hybrid retrieval at rank 5 in the clean-text retrieval benchmark, without an end-to-end answer comparison. Small orchestration ablations are exploratory. Connection monitoring found no application or model-runner egress in the observed workload, but detected an updater connection from the desktop tray; offline execution was not tested with the network disabled. These findings support a bounded account of one implementation, not claims of guaranteed privacy, security, or accuracy.
+
+\bibliographystyle{mlsys2025}
+\bibliography{cubic_ai_mlsys}
+
+\end{document}

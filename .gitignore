@@ -1,0 +1,47 @@
+# Python environments and caches
+.venv/
+venv/
+docvqa_env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+# Local credentials, user content, indexes and logs
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+/data/
+/documents/
+/uploaded_pdfs/
+/uploaded_audio/
+/ocr_cache/
+/qdrant_local_storage/
+/logs/
+/runs/
+# Local datasets, evaluations and generated builds
+/eval_heldout/
+/eval_work/
+/report_build/
+/ui_backup_locked/
+/offline_bundle/
+/iteration_*/documents/
+/iteration_*/kaggle_upload/
+*.jsonl
+# Large models and archives are distributed separately
+*.gguf
+*.safetensors
+*.pt
+*.pth
+*.bin
+*.zip
+*.7z
+*.tar
+*.gz
+# Editor / Office temporary files
+~$*
+.DS_Store
+Thumbs.db
+/=
