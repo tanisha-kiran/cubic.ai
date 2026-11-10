@@ -45,3 +45,8 @@ __pycache__/
 .DS_Store
 Thumbs.db
 /=
+
+# Model release packaging and downloads
+/model-release/
+/model-download/
+*.assembling
